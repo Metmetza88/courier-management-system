@@ -18,8 +18,8 @@ export class Shippop {
     this.request = request
   }
 
-  async #post(path, fields, multipart = false) {
-    const payload = {...fields, api_key:this.key}
+  async #post(path, fields, multipart = false, authenticated = true) {
+    const payload = authenticated ? {...fields, api_key:this.key} : fields
     const form = new FormData()
     if (multipart) for (const [key,value] of Object.entries(payload)) form.set(key,value)
     const response = await this.request('https://mkpservice.shippop.dev/'+path+'/', {
@@ -27,17 +27,26 @@ export class Shippop {
       headers:multipart ? {} : {'Content-Type':'application/json'},
       body:multipart ? form : JSON.stringify(payload)
     })
-    check(response.ok)
+    if (!response.ok) throw new Error('HTTP '+response.status)
     const result = await response.json()
-    check(result.status === true && !JSON.stringify(result).includes(this.key))
+    check(!JSON.stringify(result).includes(this.key))
+    if (result.status !== true) {
+      const code = /^\d{3,5}$/.test(result.code) ? result.code : 'unknown'
+      throw new Error('Rejected '+code)
+    }
     return result
   }
 
-  async quote(input) {
+  async services(input) {
     const {data} = await this.#post('pricelist',{data:{0:{...input,showall:1}}})
     check(data?.[0] && typeof data[0] === 'object')
+    return data[0]
+  }
+
+  async quote(input) {
+    const services = await this.services(input)
     const rates = []
-    for (const [code,row] of Object.entries(data[0])) {
+    for (const [code,row] of Object.entries(services)) {
       if (!Object.hasOwn(carriers,code) || row.available !== true || row.courier_code !== code) continue
       const shipping = satang(row.price)
       const codFee = satang(row.price_cod ?? 0) + satang(row.price_cod_vat ?? 0)
@@ -61,6 +70,41 @@ export class Shippop {
     const row = result?.[0]
     check(row?.status === true && row.courier_code === order.code && row.tracking_code === order.reference)
     return {tracking:identifier(row.courier_tracking_code)}
+  }
+
+  async track(order) {
+    const item=await this.#post('tracking',{tracking_code:order.reference},false,false)
+    check(item.tracking_code===order.reference && item.courier_code===order.code && item.order_status)
+    return {status:identifier(item.order_status), events:Object.values(item.state ?? {}).map(row=>({
+      time:String(row.datetime), description:String(row.description)
+    }))}
+  }
+
+  async purchase(order) {
+    const result=await this.#post('tracking_purchase',{purchase_id:order.purchase},true)
+    check(String(result.purchase_id)===order.purchase && result.data?.[0]?.tracking_code===order.reference)
+    return identifier(result.purchase_status)
+  }
+
+  async codReport(day) {
+    const result=await this.#post('report-cod',{filter_date:'SHIPPING',start_date:day,end_date:day})
+    check(Array.isArray(result.data))
+    return result.data
+  }
+
+  async codSummary(day) {
+    const result=await this.#post('report-cod/summary',{start_date:day,end_date:day})
+    check(result.summary && typeof result.summary==='object')
+  }
+
+  async codTransfers(day) {
+    const result=await this.#post('report-cod/transfer/date',{start_date:day,end_date:day})
+    check(result.data && typeof result.data==='object')
+  }
+
+  async pickups(day) {
+    const result=await this.#post('pickup',{page:1,created_at:{start:day+' 00:00:00',end:day+' 23:59:59'}})
+    check(Array.isArray(result.data?.items))
   }
 
   async label(order) {

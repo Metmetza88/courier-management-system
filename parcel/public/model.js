@@ -14,3 +14,22 @@ export function satang(value) {
     throw new Error('จำนวนเงินไม่ถูกต้อง')
   return Math.round(Number(value)*100)
 }
+
+export const initialPricing = {markup:1200, fee:500, discount:0}
+
+export function totals(cost, {sale,fee,discount}) {
+  if (![cost,sale,fee,discount].every(n=>Number.isSafeInteger(n) && n>=0 && n<1e9)
+      || discount>sale+fee) throw new Error('โปรดตรวจสอบราคาและส่วนลด')
+  const net = sale+fee-discount
+  return {net,profit:net-cost}
+}
+
+export function sampleRates(input) {
+  const {weight,width,length,height}=input.parcel
+  const kg=Math.ceil(Math.max(weight/1000,width*length*height/5000))
+  const codFee=Math.ceil(input.cod_amount*3)
+  return Object.entries({FLE:29,JNTP:32,SPX:34,EMST:40}).map(([code,base])=>{
+    const shipping=(base+(kg-1)*8)*100
+    return {code,shipping,codFee,cost:shipping+codFee,eta:code==='EMST'?'1–3 วัน':'1–2 วัน'}
+  })
+}
