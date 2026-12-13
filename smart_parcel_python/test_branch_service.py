@@ -83,7 +83,13 @@ class Counter(unittest.TestCase):
     def test_pdf_geometry_and_warning(self):
         from pypdf import PdfReader, PdfWriter
         writer = PdfWriter()
-        writer.add_blank_page(width=300, height=460)
+        from pypdf.generic import DecodedStreamObject
+        page = writer.add_blank_page(width=460, height=300)
+        # Exercise an actual, rotated drawing stream. Blank pages hid a pypdf 7 error.
+        stream_data = DecodedStreamObject()
+        stream_data.set_data(b"q 0 0 0 rg 20 30 80 100 re f Q")
+        page.replace_contents(stream_data)
+        page.rotate(90)
         stream = io.BytesIO()
         writer.write(stream)
         self.send.return_value = {"status":True, "pdf":base64.b64encode(stream.getvalue()).decode()}
@@ -92,6 +98,7 @@ class Counter(unittest.TestCase):
         paper = PdfReader(io.BytesIO(base64.b64decode(result["pdf"]))).pages[0]
         self.assertEqual((paper.mediabox.width, paper.mediabox.height), (288,432))
         self.assertIn("SANDBOX", paper.extract_text())
+        self.assertIn(b"80 100 re", paper.get_contents().get_data())
 
     def test_malformed_pdf(self):
         self.send.return_value = {"status":True, "pdf":"not a PDF"}

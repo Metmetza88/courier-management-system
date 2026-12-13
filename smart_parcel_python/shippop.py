@@ -126,7 +126,7 @@ def _post(path, fields, opener=None):
             "User-Agent": "CHAYLUEKLAB-Smart-Parcel-Pro/1.0 (Sandbox)",
         },
     )
-    result = _send(req, [key], opener, 12 * 1024 * 1024 if path == "label" else 1048576)
+    result = _send(req, [key], opener, 12 * 1024 * 1024 if path in ("label","label_tracking_code") else 1048576)
     if result.get("status") is False:
         if "invalid api key" in str(result.get("message", "")).lower():
             raise SandboxError("invalid_key")
@@ -253,16 +253,14 @@ def track(order):
 
 
 def label(order):
-    result = _post(
-        "label",
-        {
-            "purchase_id": order["purchase_id"],
-            "tracking_code": order["tracking_code"],
-            "size": "sticker4x6",
-            "type": "pdf",
-            "schema": "https",
-        },
-    )
+    body = {"tracking_code": _identifier(order["tracking_code"]), "size": "sticker4x6",
+            "type": "pdf", "schema": "https"}
+    if order.get("purchase_id"):
+        body["purchase_id"] = order["purchase_id"]
+        result = _post("label", body)
+    else:
+        # Postman 6.2, only for a verified Sandbox report row.
+        result = _post("label_tracking_code", body)
     try:
         pdf = base64.b64decode(result.get("pdf", ""), validate=True)
     except (ValueError, TypeError):

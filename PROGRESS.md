@@ -12,3 +12,9 @@
 
 - ใช้หน้า Admin/smart_parcel.php และตาราง shippop_orders จาก ea90cde ที่ต่อกับ Python ของ PR #2 โดยตรง ไม่เพิ่มหน้าหรือตารางซ้ำ ผลตรวจเฉพาะ JNTP และ JNTD [ยังไม่มีเรต](https://github.com/Metmetza88/courier-management-system/actions/runs/49171241018)
 - เตรียมทดสอบหนึ่งกล่องกับ Sandbox ผ่าน MySQL ชั่วคราวใน GitHub Actions จำกัดเฉพาะ push จาก ea90cde ครั้งแรก ไม่จ่ายเงิน ไม่เรียกรถ ไม่พิมพ์ข้อมูลบัญชี ราคา เลขขนส่งหรือ PDF ลง log รอผลคู่ค้า
+
+## ตรวจ EMS Sandbox และแก้การอ่าน PDF
+
+- [Actions 49172055267](https://github.com/Metmetza88/courier-management-system/actions/runs/49172055267) ผ่าน member, ราคา EMST, booking, สถานะยืนยัน, tracking, เลขขนส่ง และยอด MySQL ชั่วคราว ล้มเหลวที่แปลงฉลาก ไม่ได้จ่ายเงินหรือเรียกรถ
+- จำลองข้อผิดพลาดได้กับ PDF จากตัวอย่าง Postman ข้อ 6.1 พบ pypdf 7 ไม่ให้แก้หน้าเอกสารของ Reader โดยตรง แก้ให้แนบกับ Writer ก่อน ทดสอบเอกสารตัวอย่างและหน้าเอกสารที่มีภาพวาดหมุนแล้วผ่าน 288×432 จุดพร้อมคำเตือน Sandbox
+- ปิดการเขียนของ workflow เปลี่ยนเป็นค้นเฉพาะรายการทดสอบเดิมจากรายงานเพื่ออ่านฉลาก ห้ามจอง EMS ซ้ำ
