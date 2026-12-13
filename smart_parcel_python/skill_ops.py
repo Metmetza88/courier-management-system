@@ -7,7 +7,7 @@ import shippop
 def tracking(number, lookup, authorized=False):
     if not authorized:
         raise PermissionError("Ownership required")
-    if not re.fullmatch(r"[A-Za-z0-9-]{5,64}", number):
+    if not isinstance(number, str) or not re.fullmatch(r"[A-Za-z0-9-]{5,64}", number):
         raise ValueError("Invalid tracking number")
     row = lookup(number)
     if not isinstance(row, dict) or not row.get("status"):
@@ -15,9 +15,11 @@ def tracking(number, lookup, authorized=False):
     return {"tracking": number, "status": row["status"], "updated_at": row.get("updated_at")}
 
 def pricing(parcel, quote=shippop.quote):
-    return sorted(quote(parcel), key=lambda r: Decimal(r["cost_thb"]))
+    return sorted(quote(parcel), key=lambda r: money(r["cost_thb"]))
 
 def address(text):
+    if not isinstance(text, str) or len(text) > 100000:
+        raise ValueError("Invalid OCR text")
     text = text.translate(str.maketrans("๐๑๒๓๔๕๖๗๘๙", "0123456789"))
     phones = re.findall(r"(?<!\d)0\d{9}(?!\d)", text)
     zips = re.findall(r"(?<!\d)\d{5}(?!\d)", text)
@@ -29,7 +31,10 @@ def ocr(path):
     return address(result.stdout.decode("utf-8"))
 
 def money(value):
-    n = Decimal(str(value))
+    try:
+        n = Decimal(str(value))
+    except (ArithmeticError, ValueError, TypeError):
+        raise ValueError("Invalid amount") from None
     if not n.is_finite() or n < 0:
         raise ValueError("Invalid amount")
     return n
