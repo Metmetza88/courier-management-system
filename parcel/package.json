@@ -1,0 +1,1 @@
+{"name":"smart-parcel-pro","private":true,"type":"module","engines":{"node":">=24"},"scripts":{"start":"node server.js","test":"node --test","sandbox":"node smoke.js"},"dependencies":{"pdf-lib":"^1.17.1"}}

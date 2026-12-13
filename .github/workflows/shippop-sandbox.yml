@@ -1,0 +1,21 @@
+name: SHIPPOP Sandbox
+on:
+  push:
+    branches: [feature/smart-parcel-pro]
+    paths: ['parcel/shippop.js', 'parcel/public/model.js', 'parcel/smoke.js', '.github/workflows/shippop-sandbox.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prices:
+    if: github.repository == 'Metmetza88/courier-management-system' && github.ref == 'refs/heads/feature/smart-parcel-pro'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check Sandbox rates only
+        env:
+          SHIPPOP_SANDBOX_API_KEY: ${{ secrets.SHIPPOP_SANDBOX_API_KEY }}
+        run: node parcel/smoke.js
