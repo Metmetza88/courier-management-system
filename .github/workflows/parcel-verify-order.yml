@@ -1,4 +1,4 @@
-name: Verify existing EMS Sandbox label
+name: One Flash Sandbox order after label fix
 on:
   push:
     branches: [codex/shippop-branch-ledger]
@@ -6,19 +6,31 @@ on:
 permissions:
   contents: read
 jobs:
-  label:
-    if: github.repository == 'Metmetza88/courier-management-system' && github.event.before == '7b5f1b7631dd99cbdd313319bb530e3465a3bd69' && github.run_attempt == 1
+  verify:
+    if: github.repository == 'Metmetza88/courier-management-system' && github.event.before == 'e26a4f8f561709d4c80cb805fb7d5cc7842bbb55' && github.run_attempt == 1
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: python3 -m pip install -r smart_parcel_python/requirements.txt
-      - name: Read back the existing test order only
+      - name: Prepare isolated MySQL on runner
         env:
+          MYSQL_PWD: root
+        run: |
+          python3 -m pip install -r smart_parcel_python/requirements.txt
+          sudo systemctl start mysql
+          mysql -u root -e 'CREATE DATABASE parcel_sandbox_once'
+          mysql -u root parcel_sandbox_once < Database/royal_express_db.sql
+          mysql -u root parcel_sandbox_once < Database/shippop_sandbox.sql
+      - name: Verify one Flash Sandbox parcel without payment or pickup
+        env:
+          PARCEL_DB_NAME: parcel_sandbox_once
+          PARCEL_DB_USER: root
+          PARCEL_DB_HOST: 127.0.0.1
+          PARCEL_DB_PASSWORD: root
           SHIPPOP_API_KEY: ${{ secrets.SHIPPOP_API_KEY }}
           SHIPPOP_EMAIL: ${{ secrets.SHIPPOP_EMAIL }}
           SHIPPOP_ENABLE_READONLY: '1'
-          SHIPPOP_ENABLE_WRITES: '0'
-        run: python3 smart_parcel_python/verify_existing_label.py
+          SHIPPOP_ENABLE_WRITES: '1'
+        run: python3 smart_parcel_python/verify_order.py

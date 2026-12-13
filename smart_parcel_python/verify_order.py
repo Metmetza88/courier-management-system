@@ -32,8 +32,8 @@ def exercise(db):
     parcel = sample()
     quote = request("quote", shipment=parcel)
     available = {r["courier_code"]: r for r in quote["services"] if r["available"] and r["supported"]}
-    code = next((c for c in ("EMST", "FLE") if c in available), None)
-    check(code, "no_test_service")
+    code = "FLE"
+    check(code in available, "no_test_service")
     rate = Decimal(available[code]["cost_thb"])
     check(0 < rate <= 150, "outside_test_limit")
     print("PASS price", code)
