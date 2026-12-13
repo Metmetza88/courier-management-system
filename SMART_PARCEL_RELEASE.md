@@ -19,3 +19,10 @@ locally for presence only. Each parcel uses the same 1 kg route from 10400 to
 10500 with one courier code (JNTP, FLE or EMST). The check succeeds only when
 all three have a valid available rate. Logs contain availability or a fixed
 error category. No membership check, booking or confirmation is performed.
+
+### Trial branch runs
+
+- [Three-carrier sandbox price check](https://github.com/Metmetza88/courier-management-system/actions/runs/49172920801) — choose **Re-run all jobs** with GitHub write access to repeat the same scoped check while GitHub allows reruns. This uses the original trial commit. Flash and Thailand Post EMS returned rates on the first run. J&T did not, so the all-three requirement failed.
+- [J&T-only follow-up](https://github.com/Metmetza88/courier-management-system/actions/runs/49173045305) — neither JNTP nor JNTD returned available rates from 10400 to 10500 (500 g and 1 kg), 50200 or 40000 (1 kg). These samples cannot establish account eligibility or service coverage elsewhere.
+
+The temporary push trigger has been removed. Neither check requests a shipment.
