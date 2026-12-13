@@ -12,7 +12,7 @@ function identifier(value) {
 // Sandbox only. Neither the hostname nor the path can be supplied by a client.
 export class Shippop {
   constructor(key, email, request = fetch) {
-    if (!key?.trim()) throw new Error('Missing SHIPPOP_SANDBOX_API_KEY')
+    if (!key?.trim()) throw new Error('Missing SHIPPOP_API_KEY')
     this.key = key.trim()
     this.email = email
     this.request = request
