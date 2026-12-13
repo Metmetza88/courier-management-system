@@ -20,15 +20,18 @@ jobs:
           SHIPPOP_SANDBOX_API_KEY: ${{ secrets.SHIPPOP_SANDBOX_API_KEY }}
         run: node parcel/smoke.js
   exercise:
-    if: github.repository == 'Metmetza88/courier-management-system' && github.ref == 'refs/heads/feature/smart-parcel-pro' && (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[sandbox-order]'))
+    if: github.repository == 'Metmetza88/courier-management-system' && github.ref == 'refs/heads/feature/smart-parcel-pro'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Exercise one test shipment on Dev only
+      - name: Check Dev APIs and optionally exercise one test shipment
         env:
           SHIPPOP_SANDBOX_API_KEY: ${{ secrets.SHIPPOP_SANDBOX_API_KEY }}
+          EXERCISE_ORDER: ${{ (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[sandbox-order]')) && 'yes' || 'no' }}
+          SHIPPOP_SANDBOX_USERNAME: ${{ secrets.SHIPPOP_SANDBOX_USERNAME }}
+          SHIPPOP_SANDBOX_PASSWORD: ${{ secrets.SHIPPOP_SANDBOX_PASSWORD }}
           SHIPPOP_SANDBOX_EMAIL: ${{ secrets.SHIPPOP_SANDBOX_EMAIL }}
         run: node parcel/integration.js

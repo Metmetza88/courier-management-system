@@ -18,18 +18,14 @@ async function run(name,fn) {
     console.log('PASS',name)
     return result
   } catch (e) {
-    console.log('FAIL',name,/^(HTTP \d{3}|Rejected (unknown|\d{3,5}))$/.test(e.message)?e.message:e.name)
+    console.log('FAIL',name,/^(HTTP \d{3}|Rejected (unknown|\d{3,5}))$/.test(e.message)?e.message:e.name,e.category ?? '')
     process.exitCode=1
   }
 }
 
-await run('courier information TH',async()=>{
-  const response=await fetch('https://api.shippop.dev/v1/couriers/api/courier/information/TH',
-    {redirect:'error',signal:AbortSignal.timeout(15000)})
-  if (!response.ok) throw new Error('HTTP '+response.status)
-  const data=await response.json()
-  if (data.error || data.status===false || !Object.keys(data).length) throw new Error()
-})
+const {SHIPPOP_SANDBOX_USERNAME:username,SHIPPOP_SANDBOX_PASSWORD:password}=process.env
+if (username && password) await run('courier information TH',()=>api.couriers(username,password))
+else console.log('SKIP courier information TH: requires separate member Basic Auth')
 const services=await run('pricelist',()=>api.services(example))
 if (services) {
   for (const [code,row] of Object.entries(services))
@@ -43,6 +39,7 @@ await run('COD price',async()=>{
 for (const method of ['codReport','codSummary','codTransfers','pickups'])
   await run(method,()=>api[method](day))
 
+if (process.env.EXERCISE_ORDER!=='yes') process.exit(process.exitCode || 0)
 const code=['FLE','EMST'].find(c=>services?.[c]?.available===true)
 const booking=await run('booking',code && (()=>api.book(example,code)))
 const order={code,...booking}

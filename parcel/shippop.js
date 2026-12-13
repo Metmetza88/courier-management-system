@@ -32,9 +32,26 @@ export class Shippop {
     check(!JSON.stringify(result).includes(this.key))
     if (result.status !== true) {
       const code = /^\d{3,5}$/.test(result.code) ? result.code : 'unknown'
-      throw new Error('Rejected '+code)
+      const message=String(result.message ?? result.msg ?? '')
+      const reason=['date','email','permission','not found','no data','empty','required','invalid','ไม่พบ','วันที่','สิทธิ์']
+        .find(word=>message.toLowerCase().includes(word))
+      const error=new Error('Rejected '+code)
+      error.category=reason
+      throw error
     }
     return result
+  }
+
+  async couriers(username,password) {
+    check(username && password)
+    const response=await this.request('https://api.shippop.dev/v1/couriers/api/courier/information/TH',{
+      headers:{Authorization:'Basic '+Buffer.from(username+':'+password).toString('base64')},
+      redirect:'error',signal:AbortSignal.timeout(15000)
+    })
+    check(response.ok)
+    const {data}=await response.json()
+    check(data && typeof data==='object')
+    return Object.values(data).map(row=>({code:identifier(row.courier_code),name:String(row.courier_name)}))
   }
 
   async services(input) {
@@ -86,8 +103,8 @@ export class Shippop {
     return identifier(result.purchase_status)
   }
 
-  async codReport(day) {
-    const result=await this.#post('report-cod',{filter_date:'SHIPPING',start_date:day,end_date:day})
+  async codReport(day,end=day) {
+    const result=await this.#post('report-cod',{filter_date:'SHIPPING',start_date:day,end_date:end})
     check(Array.isArray(result.data))
     return result.data
   }
