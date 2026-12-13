@@ -23,6 +23,7 @@ header('Cache-Control: no-store');
 <main>
     <div class="title"><h1>Smart Parcel Pro</h1><strong>Sandbox · B-3703</strong></div>
     <p id="availability"></p>
+    <button id="verify" type="button" disabled>ตรวจสอบบัญชี Sandbox</button>
     <p role="status" hidden id="message"></p>
     <section>
         <h2>รายได้และกำไรแยกสาขา</h2>
@@ -35,6 +36,7 @@ header('Cache-Control: no-store');
     <section>
         <h2>เช็กค่าส่งในประเทศ</h2>
         <p>ระบบใช้ชื่อ ที่อยู่ และเบอร์โทรสมมติ · ส่งครั้งละ 1 กล่อง ไม่เก็บเงินปลายทาง</p>
+        <button id="sample" type="button" class="secondary">ใช้ตัวอย่าง 10400 → 10500 · 1 กก.</button>
         <form id="quote">
             <label>สาขาที่รับฝาก<select required id="branch"></select></label>
             <div class="pair">

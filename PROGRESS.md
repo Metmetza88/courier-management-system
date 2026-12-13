@@ -23,3 +23,10 @@
 
 - [อ่านรายงาน EMS แบบไม่เขียน](https://github.com/Metmetza88/courier-management-system/actions/runs/49172300501) ผ่านตรวจสมาชิก แต่ report-shipment ตอบปฏิเสธ จึงไม่สามารถระบุฉลากเดิมได้ ไม่จอง EMS ซ้ำ
 - ทดสอบ Flash เฉพาะ FLE หนึ่งกล่องบนเส้นทางเดียวกันผ่าน workflow แบบครั้งเดียวจาก e26a4f8 ตรวจข้อความ Sandbox เพิ่มบน PDF รอผลจริงก่อนสรุป
+
+## ยืนยัน Flash และเพิ่มปุ่มตรวจบัญชีในหน้าเดิม
+
+- [Flash 49172415757](https://github.com/Metmetza88/courier-management-system/actions/runs/49172415757) ผ่านครบ รวม PDF จากคู่ค้า 4×6 นิ้วพร้อมคำเตือน และยอดกำไรใน MySQL ชั่วคราว ปิดและนำตัวรันแบบเขียนครั้งเดียวออกแล้ว ไม่เปิดจองจาก workflow ปกติ
+- เพิ่มปุ่มตรวจสมาชิกและกรอกเส้นทางตัวอย่างใน Admin/smart_parcel.php ของ PR #3 ใช้ Python socket และสิทธิ์สาขาเดิม ไม่สร้าง Dashboard ซ้ำ
+- ชุดทดสอบ PHP + Unix socket + Python + MariaDB ผ่านใน Chromium ที่ 390 และ 1280 พิกเซลด้วย transport จำลอง เพิ่มใน CI พร้อมทดสอบสิทธิ์ตรวจสมาชิก
+- ค้างการยืนยันสิทธิ์ J&T และฉลาก EMS หลังแก้ตัวแปลง ยังไม่ได้ลงระบบบน staging ของร้านหรือใช้ฐานจริง ดู TEST-REPORT.md

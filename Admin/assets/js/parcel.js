@@ -92,7 +92,7 @@ async function dashboard() {
   const data=await request('dashboard')
   writes=data.writes && data.reads
   el('availability').textContent=!data.reads ? 'ยังไม่เปิดเชื่อมต่อ Sandbox ในเครื่องนี้' :
-    writes ? 'เปิดใช้งานการจองและยืนยันใน Sandbox' : 'ตรวจราคาได้ · ปิดการจองและยืนยัน'
+    writes ? 'ตั้งค่าให้จองและยืนยันใน Sandbox ได้ · ตรวจบัญชีก่อนเริ่ม' : 'โหมดตรวจราคา · ปิดการจองและยืนยัน'
   const selected=el('branch').value
   el('summary').replaceChildren()
   el('branch').replaceChildren()
@@ -104,6 +104,7 @@ async function dashboard() {
   }
   if(selected!==el('branch').value) invalidate()
   el('check').disabled=!data.reads || !data.branches.length
+  el('verify').disabled=el('check').disabled
   el('book').disabled=!writes
   el('history').replaceChildren()
   data.orders.forEach(showOrder)
@@ -119,6 +120,24 @@ function totals(){
   const net=cents('sale')+cents('service_fee')-cents('discount')
   const rate=current?.services.find(r=>r.courier_code===form.elements.courier_code?.value)
   el('total').textContent=rate ? 'รายได้ '+baht(net/100)+' · กำไรโดยประมาณ '+baht((net-Math.round(Number(rate.cost_thb)*100))/100)+' บาท' : ''
+}
+el('verify').onclick=()=>run(async()=>{
+  const result=await request('member',{branch_id:Number(el('branch').value)})
+  return result.verified===true ? 'SHIPPOP ยืนยันบัญชี Sandbox แล้ว' : 'ยังยืนยันบัญชีไม่ได้'
+})
+el('sample').onclick=()=>{
+  const form=el('quote')
+  if ([...form.querySelectorAll('input')].some(field=>field.value)
+      && !window.confirm('แทนที่เส้นทางและขนาดด้วยข้อมูลตัวอย่างหรือไม่?')) return
+  invalidate()
+  const areas={
+    from:{district:'ถนนพญาไท',state:'ราชเทวี',province:'กรุงเทพมหานคร',postcode:'10400'},
+    to:{district:'สีลม',state:'บางรัก',province:'กรุงเทพมหานคร',postcode:'10500'},
+    parcel:{weight:1000,width:15,length:20,height:10}
+  }
+  for(const [side,values] of Object.entries(areas))
+    for(const [key,value] of Object.entries(values)) form.elements[side+'.'+key].value=value
+  notice('ใส่ข้อมูลตัวอย่างแล้ว กดตรวจราคาเพื่อขอเรตจาก Sandbox')
 }
 el('quote').oninput=invalidate
 el('quote').onsubmit=event=>{

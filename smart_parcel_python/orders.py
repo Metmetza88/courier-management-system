@@ -218,6 +218,8 @@ def dispatch(db, employee_id, email, body):
     )
     require(db.fetchone(), "forbidden")
     require(os.getenv("SHIPPOP_ENABLE_READONLY") == "1", "reads_disabled")
+    if action == "member":
+        return {"verified": shippop.member()}
     if action == "quote":
         return get_rates(db, employee_id, branch, body)
     ref = body.get("ref")

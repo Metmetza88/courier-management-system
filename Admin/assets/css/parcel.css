@@ -28,3 +28,5 @@ article,#services label { padding:14px 0; border-top:1px solid #dce4eb }
 #services label { display:flex; gap:12px; align-items:center }
 #services { margin-top:20px }
 #message { color:#653808; background:#fff1d4; position:sticky; top:0; z-index:1; padding:12px }
+
+.secondary { background:#e7f3f1; color:#00594d; margin-bottom:14px; }

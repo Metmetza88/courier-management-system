@@ -134,11 +134,17 @@ class Database(unittest.TestCase):
             dict(branch_id=self.branch, action=action, **kwargs),
         )
 
+    def test_active_staff_can_check_membership_without_write_access(self):
+        with patch.dict(os.environ, {"SHIPPOP_ENABLE_WRITES": "0"}):
+            self.assertEqual(self.run_action("member"), {"verified": True})
+        self.mocks["member"].assert_called_once()
+        self.mocks["book"].assert_not_called()
+
     def test_branch_boundary(self):
         self.run_action("book", **self.input)
         self.assertEqual(len(self.run_action("dashboard")["branches"]), 1)
         self.assertFalse(self.run_action("dashboard", self.other)["orders"])
-        for action in ("label", "track", "confirm", "quote"):
+        for action in ("member", "label", "track", "confirm", "quote"):
             with self.assertRaisesRegex(shippop.SandboxError, "forbidden"):
                 self.run_action(action, self.other, ref=self.ref)
         self.mocks["track"].assert_not_called()

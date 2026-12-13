@@ -58,4 +58,16 @@ the two Sandbox tables in that test database. The offline CI job needs no SHIPPO
 
 Run `python3 smart_parcel_python/check_sandbox.py` only with the two injected Sandbox secrets for
 read-only membership and price checks. The existing read-only workflow also runs these checks on
-its designated branch. No test here submits an actual booking, confirmation, pickup or payment.
+its designated branch. The permanent CI workflows do not submit bookings, confirmations,
+pickup requests or payments. See [verified Sandbox results](../TEST-REPORT.md) for the two
+one-time Dev orders and limits of those tests.
+
+Use the **ตรวจสอบบัญชี Sandbox** button to verify membership. It is separate from the local
+configuration indicator. **ใช้ตัวอย่าง 10400 → 10500 · 1 กก.** fills a domestic test route.
+It does not send a request until you check prices. Confirm the booked cost before confirmation.
+Only use the returned tracking numbers in Sandbox.
+
+The browser test in `tests/branch_browser.py` additionally uses a temporary web root with a
+mocked SHIPPOP transport, a real worker socket and an empty database named `sandboxtest`.
+See the isolated runner setup in `.github/workflows/parcel-ledger.yml`. Never use the shop
+database for that workflow or serve the fixture to customers.
