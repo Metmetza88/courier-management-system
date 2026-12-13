@@ -1,0 +1,40 @@
+name: Parcel branch integration (offline)
+on:
+  push:
+    branches: [codex/shippop-branch-ledger]
+  pull_request:
+    paths:
+      - 'smart_parcel_python/**'
+      - 'Admin/smart_parcel.php'
+      - 'Admin/assets/js/parcel.js'
+      - 'server/**'
+      - 'Database/**'
+      - '.github/workflows/parcel-ledger.yml'
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check PHP and JavaScript
+        run: |
+          find Admin server -name '*.php' -not -path '*/assets/*' -print0 | xargs -0 -n1 php -l
+          node --check Admin/assets/js/parcel.js
+      - name: Test against a disposable local database with provider calls mocked
+        env:
+          PARCEL_DB_NAME: parcel_integration_test
+          PARCEL_DB_USER: root
+          PARCEL_DB_HOST: 127.0.0.1
+          PARCEL_DB_PASSWORD: root
+          MYSQL_PWD: root
+        run: |
+          python3 -m pip install -r smart_parcel_python/requirements.txt
+          sudo systemctl start mysql
+          mysql -u root -e 'CREATE DATABASE parcel_integration_test'
+          mysql -u root parcel_integration_test < Database/royal_express_db.sql
+          mysql -u root parcel_integration_test < Database/shippop_sandbox.sql
+          python3 -m unittest discover -s smart_parcel_python -v
