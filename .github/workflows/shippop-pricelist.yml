@@ -13,14 +13,14 @@ jobs:
     if: >-
       github.repository == 'Metmetza88/courier-management-system' &&
       github.ref == 'refs/heads/codex/shippop-pricelist-trial' &&
-      (github.event_name == 'workflow_dispatch' || github.event.created == true)
+      (github.event_name == 'workflow_dispatch' || github.event.before == 'e168ce0985c0e2c8965f2077ebfb0c24979e0702')
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Check sandbox prices only
+      - name: Check J&T price availability on sample routes
         env:
           SHIPPOP_SANDBOX_API_KEY: ${{ secrets.SHIPPOP_SANDBOX_API_KEY }}
           SHIPPOP_BASE_URL: ${{ secrets.SHIPPOP_BASE_URL }}
@@ -35,4 +35,4 @@ jobs:
               print("Missing setting", name)
           sys.exit(int(bool(missing)))
           PYTHON
-          python3 smart_parcel_python/check_sandbox.py
+          python3 smart_parcel_python/check_jnt_routes.py
