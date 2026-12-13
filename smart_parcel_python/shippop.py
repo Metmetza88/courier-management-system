@@ -11,7 +11,6 @@ import urllib.request
 from decimal import Decimal
 
 BASE_URL = "https://mkpservice.shippop.dev/"
-DIRECTORY = "https://api.shippop.dev/v1/couriers/api/courier/information/TH"
 TARGETS = {"JNTP", "JNTD", "JNT", "FLE", "FLEDS", "EMST", "THP"}
 
 
@@ -70,7 +69,7 @@ def _single(rows):
 def _send(req, sensitive, opener=None, limit=1048576):
     try:
         with (opener or urllib.request.build_opener(NoRedirect())).open(
-            req, timeout=20
+            req, timeout=60 if req.full_url == BASE_URL + "confirm/" else 20
         ) as response:
             raw = response.read(limit + 1)
         _check(len(raw) <= limit)
@@ -97,7 +96,7 @@ def _post(path, fields, opener=None):
     key = _secret("SHIPPOP_API_KEY")
     if path != "tracking":
         fields = {**fields, "api_key": key}
-    if path == "confirm":
+    if path in ("confirm", "tracking_purchase"):
         boundary = secrets.token_hex(24)
         content_type = "multipart/form-data; boundary=" + boundary
         body = (
@@ -129,24 +128,7 @@ def member():
     return True
 
 
-def registered():
-    """Separate member Basic Auth. Never reuse the marketplace API key here."""
-    if os.environ.get("SHIPPOP_ENABLE_READONLY") != "1":
-        raise SandboxError("reads_disabled")
-    username = _secret("SHIPPOP_SANDBOX_USERNAME")
-    password = _secret("SHIPPOP_SANDBOX_PASSWORD")
-    auth = base64.b64encode(f"{username}:{password}".encode()).decode()
-    req = urllib.request.Request(DIRECTORY, headers={"Authorization": "Basic " + auth})
-    rows = _send(req, [password, auth]).get("data")
-    _check(isinstance(rows, (dict, list)))
-    codes = []
-    for row in rows.values() if isinstance(rows, dict) else rows:
-        _check(isinstance(row, dict))
-        codes.append(_identifier(row.get("courier_code")))
-    return sorted(set(codes))
-
-
-def quote(parcel, *, opener=None):
+def services(parcel, *, opener=None):
     if not isinstance(parcel, dict):
         raise ValueError("Invalid parcel")
     result = _post("pricelist", {"data": {"0": {**parcel, "showall": 1}}}, opener)
@@ -157,9 +139,18 @@ def quote(parcel, *, opener=None):
     for code, row in rows.items():
         if (
             not isinstance(row, dict)
-            or row.get("available") is not True
+            or not isinstance(row.get("available"), bool)
             or row.get("courier_code") != code
         ):
+            continue
+        if not row["available"]:
+            rates.append(
+                {
+                    "courier_code": _identifier(code),
+                    "available": False,
+                    "courier_name": str(row.get("courier_name") or code)[:100],
+                }
+            )
             continue
         # price already includes fuel and area surcharges per section 2.1.
         cost = (
@@ -172,11 +163,16 @@ def quote(parcel, *, opener=None):
                 "courier_code": _identifier(code),
                 "cost_thb": str(cost),
                 "source": "sandbox",
+                "available": True,
                 "courier_name": str(row.get("courier_name") or code)[:100],
                 "eta": str(row.get("estimate_time") or "")[:100],
             }
         )
-    return sorted(rates, key=lambda r: Decimal(r["cost_thb"]))
+    return sorted(rates, key=lambda r: Decimal(r.get("cost_thb", "Infinity")))
+
+
+def quote(parcel, *, opener=None):
+    return [r for r in services(parcel, opener=opener) if r["available"]]
 
 
 def book(parcel, code, reference):
@@ -185,7 +181,7 @@ def book(parcel, code, reference):
     item = {**parcel, "courier_code": code, "meta": {"ref_no_1": reference}}
     result = _post(
         "booking",
-        {"email": _secret("SHIPPOP_EMAIL"), "force_confirm": 0, "data": [item]},
+        {"email": _secret("SHIPPOP_EMAIL"), "data": [item]},
     )
     row = _single(result.get("data"))
     if row.get("status") is False:
@@ -221,7 +217,7 @@ def confirm(order):
     row = _single(result.get("result"))
     _match(row, order)
     if row.get("status") is False:
-        raise SandboxError("rejected")
+        raise SandboxError("courier_rejected")
     _check(row.get("status") is True)
     return {"courier_tracking_code": _identifier(row.get("courier_tracking_code"))}
 
@@ -257,3 +253,20 @@ def label(order):
         and _secret("SHIPPOP_API_KEY").encode() not in pdf
     )
     return {"pdf": result["pdf"]}
+
+
+def purchase(order):
+    result = _post(
+        "tracking_purchase",
+        {"purchase_id": order["purchase_id"], "email": _secret("SHIPPOP_EMAIL")},
+    )
+    _check(str(result.get("purchase_id")) == order["purchase_id"])
+    row = _single(result.get("data"))
+    _match(row, order)
+    state = result.get("purchase_status")
+    _check(state in ("paid", "unpaid", "cancel"))
+    number = row.get("courier_tracking_code")
+    return {
+        "purchase_status": state,
+        "courier_tracking_code": _identifier(number) if number else None,
+    }

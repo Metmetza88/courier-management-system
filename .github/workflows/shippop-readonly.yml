@@ -22,11 +22,12 @@ jobs:
         env:
           SHIPPOP_API_KEY: ${{ secrets.SHIPPOP_API_KEY }}
           SHIPPOP_EMAIL: ${{ secrets.SHIPPOP_EMAIL }}
-          SHIPPOP_SANDBOX_USERNAME: ${{ secrets.SHIPPOP_SANDBOX_USERNAME }}
-          SHIPPOP_SANDBOX_PASSWORD: ${{ secrets.SHIPPOP_SANDBOX_PASSWORD }}
         run: |
-          if [[ -z "$SHIPPOP_API_KEY" || -z "$SHIPPOP_EMAIL" ]]; then
-            echo "::warning::Live marketplace checks skipped. Missing Sandbox secrets."
+          if [[ -z "$SHIPPOP_EMAIL" ]]; then
+            echo "::warning::Missing SHIPPOP_EMAIL. Member check unavailable."
+          fi
+          if [[ -z "$SHIPPOP_API_KEY" ]]; then
+            echo "::warning::Missing SHIPPOP_API_KEY. Live checks skipped."
             exit 0
           fi
-          python3 -I -c 'import runpy,sys; sys.path.insert(0,"smart_parcel_python"); runpy.run_module("check_sandbox",run_name="__main__")'
+          python3 smart_parcel_python/check_sandbox.py

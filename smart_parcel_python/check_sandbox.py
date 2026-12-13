@@ -29,22 +29,25 @@ def main():
     failed = False
     for name, operation in [
         ("member", shippop.member),
-        (
-            "pricelist 10400-10500 1kg",
-            lambda: [r["courier_code"] for r in shippop.quote(sample())],
-        ),
-        ("directory", shippop.registered),
+        ("pricelist 10400-10500 1kg", lambda: shippop.services(sample())),
     ]:
         try:
             result = operation()
-            print(name, "OK", ",".join(result) if isinstance(result, list) else "")
+            print(name, "OK")
+            if isinstance(result, list):
+                for row in result:
+                    print(
+                        row["courier_code"],
+                        "available" if row["available"] else "unavailable",
+                    )
         except shippop.SandboxError as exc:
-            if str(exc) == "missing_secrets":
-                print(name, "SKIP missing secrets")
-                failed |= name != "directory"
-            else:
-                print(name, "FAIL", str(exc))
-                failed = True
+            print(
+                name,
+                "SKIP missing secrets"
+                if str(exc) == "missing_secrets"
+                else "FAIL " + str(exc),
+            )
+            failed = True
     return int(failed)
 
 
