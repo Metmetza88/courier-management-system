@@ -1,6 +1,7 @@
-"""Read-only probes. No order creation, prices, credentials, PII or raw bodies in logs."""
+"""Sandbox price check only. No order creation, prices, credentials, PII or raw bodies in logs."""
 
 import os
+import re
 import sys
 import shippop
 
@@ -26,31 +27,31 @@ def sample():
 
 
 def main():
-    failed = False
-    for name, operation in [
-        ("member", shippop.member),
-        ("pricelist 10400-10500 1kg", lambda: shippop.services(sample())),
-    ]:
-        try:
-            result = operation()
-            print(name, "OK")
-            if isinstance(result, list):
-                for row in result:
-                    print(
-                        row["courier_code"],
-                        "available" if row["available"] else "unavailable",
-                    )
-        except shippop.SandboxError as exc:
-            print(
-                name,
-                "SKIP missing secrets"
-                if str(exc) == "missing_secrets"
-                else "FAIL " + str(exc),
-            )
-            failed = True
-    return int(failed)
+    os.environ["SHIPPOP_ENABLE_READONLY"] = "1"
+    os.environ["SHIPPOP_ENABLE_WRITES"] = "0"
+    try:
+        available = shippop.check_pricelist(sample())
+    except shippop.SandboxError as exc:
+        # Only print known local categories, never provider text or configuration.
+        reason = str(exc)
+        if reason not in {
+            "missing_secrets",
+            "invalid_sandbox_url",
+            "invalid_key",
+            "rejected",
+            "transport",
+            "invalid_response",
+        } and not re.fullmatch(r"http_[1-5][0-9]{2}_(json|html|other)", reason):
+            reason = "request_failed"
+        print("pricelist FAIL", reason)
+        return 1
+    except Exception:
+        print("pricelist FAIL unexpected_error")
+        return 1
+    for code, name in shippop.PRICE_CHECK.items():
+        print(name, code, "available" if available[code] else "unavailable")
+    return int(not all(available.values()))
 
 
 if __name__ == "__main__":
-    os.environ["SHIPPOP_ENABLE_READONLY"] = "1"
     sys.exit(main())

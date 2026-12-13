@@ -11,6 +11,7 @@ import urllib.request
 from decimal import Decimal
 
 BASE_URL = "https://mkpservice.shippop.dev/"
+PRICE_CHECK = {"JNTP": "J&T", "FLE": "Flash", "EMST": "Thailand Post EMS"}
 TARGETS = {"JNTP", "JNTD", "JNT", "FLE", "FLEDS", "EMST", "THP"}
 
 
@@ -24,12 +25,15 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def status():
-    configured = all(
-        os.environ.get(k, "").strip() for k in ("SHIPPOP_API_KEY", "SHIPPOP_EMAIL")
-    )
+    try:
+        _api_key()
+        _sandbox_url()
+        _secret("SHIPPOP_EMAIL")
+        configured = True
+    except SandboxError:
+        configured = False
     return {
         "environment": "sandbox",
-        "base_url": BASE_URL,
         "secrets_configured": configured,
         "ready": False,
         "operations_enabled": [],
@@ -42,6 +46,19 @@ def _secret(name):
     if not value:
         raise SandboxError("missing_secrets")
     return value
+
+
+def _api_key():
+    return os.environ.get("SHIPPOP_SANDBOX_API_KEY", "").strip() or _secret(
+        "SHIPPOP_API_KEY"
+    )
+
+
+def _sandbox_url():
+    url = os.environ.get("SHIPPOP_BASE_URL", BASE_URL).strip()
+    if url not in (BASE_URL, BASE_URL.rstrip("/")):
+        raise SandboxError("invalid_sandbox_url")
+    return BASE_URL
 
 
 def _check(condition):
@@ -101,7 +118,7 @@ def _post(path, fields, opener=None):
             raise SandboxError("writes_disabled")
     elif os.environ.get("SHIPPOP_ENABLE_READONLY") != "1":
         raise SandboxError("reads_disabled")
-    key = _secret("SHIPPOP_API_KEY")
+    key = _api_key()
     if path != "tracking":
         fields = {**fields, "api_key": key}
     if path in ("confirm", "tracking_purchase"):
@@ -118,7 +135,7 @@ def _post(path, fields, opener=None):
         content_type = "application/json"
         body = json.dumps(fields).encode()
     req = urllib.request.Request(
-        BASE_URL + path + "/",
+        _sandbox_url() + path + "/",
         data=body,
         headers={
             "Content-Type": content_type,
@@ -150,7 +167,41 @@ def services(parcel, *, opener=None):
     result = _post("pricelist", {"data": {"0": {**parcel, "showall": 1}}}, opener)
     if result.get("data") in ([[]], {"0": []}):
         return []
-    rows = _single(result.get("data"))
+    return _rates(_single(result.get("data")))
+
+
+def check_pricelist(parcel):
+    """One sandbox batch. Only the API key belongs in the price request."""
+    for name in (
+        "SHIPPOP_SANDBOX_API_KEY",
+        "SHIPPOP_BASE_URL",
+        "SHIPPOP_MARKET_ID",
+        "SHIPPOP_EMAIL",
+    ):
+        _secret(name)
+    data = {
+        str(index): {**parcel, "courier_code": code, "showall": 0}
+        for index, code in enumerate(PRICE_CHECK)
+    }
+    rows = _post("pricelist", {"data": data}).get("data")
+    if isinstance(rows, list):
+        rows = {str(i): row for i, row in enumerate(rows)}
+    _check(isinstance(rows, dict) and rows.keys() == data.keys())
+    available = {}
+    for index, item in data.items():
+        code = item["courier_code"]
+        row = rows[index]
+        _check(isinstance(row, dict) or row == [])
+        if code not in row:
+            available[code] = False
+            continue
+        rates = _rates({code: row[code]})
+        _check(len(rates) == 1)
+        available[code] = rates[0]["available"]
+    return available
+
+
+def _rates(rows):
     rates = []
     for code, row in rows.items():
         if (
@@ -266,7 +317,7 @@ def label(order):
     _check(
         pdf.startswith(b"%PDF-")
         and b"%%EOF" in pdf[-1024:]
-        and _secret("SHIPPOP_API_KEY").encode() not in pdf
+        and _api_key().encode() not in pdf
     )
     return {"pdf": result["pdf"]}
 
