@@ -1,0 +1,34 @@
+name: SHIPPOP Sandbox read-only verification
+on:
+  push:
+    branches: [codex/shippop-sandbox-b3703]
+    paths:
+      - 'smart_parcel_python/shippop.py'
+      - 'smart_parcel_python/check_sandbox.py'
+      - '.github/workflows/shippop-readonly.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'Metmetza88/courier-management-system' && (github.ref == 'refs/heads/codex/shippop-sandbox-b3703' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check membership and route without booking
+        env:
+          SHIPPOP_API_KEY: ${{ secrets.SHIPPOP_API_KEY }}
+          SHIPPOP_EMAIL: ${{ secrets.SHIPPOP_EMAIL }}
+        run: |
+          if [[ -z "$SHIPPOP_EMAIL" ]]; then
+            echo "::warning::Missing SHIPPOP_EMAIL. Member check unavailable."
+            exit 1
+          fi
+          if [[ -z "$SHIPPOP_API_KEY" ]]; then
+            echo "::warning::Missing SHIPPOP_API_KEY. Live checks skipped."
+            exit 1
+          fi
+          python3 smart_parcel_python/check_sandbox.py

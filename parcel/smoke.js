@@ -2,11 +2,11 @@ import {example} from './public/model.js'
 import {Shippop} from './shippop.js'
 
 try {
-  if (!process.env.SHIPPOP_SANDBOX_API_KEY?.trim()) {
-    console.error('Missing SHIPPOP_SANDBOX_API_KEY')
+  if (!process.env.SHIPPOP_API_KEY?.trim()) {
+    console.error('Missing SHIPPOP_API_KEY')
     process.exit(1)
   }
-  const adapter = new Shippop(process.env.SHIPPOP_SANDBOX_API_KEY)
+  const adapter = new Shippop(process.env.SHIPPOP_API_KEY)
   const rates = await adapter.quote(example)
   if (!rates.length) {
     console.error('No available target courier in Sandbox price response.')
