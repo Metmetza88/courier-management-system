@@ -22,6 +22,7 @@ header('Cache-Control: no-store');
 <header><div><a href="index.php">← กลับหน้าหลัก</a><b>CHAYLUEKLAB</b></div></header>
 <main>
     <div class="title"><h1>Smart Parcel Pro</h1><strong>Sandbox · B-3703</strong></div>
+    <p><a href="../parcel/public/index.html#bills" target="_blank" rel="noopener noreferrer">ทดลองจ่ายบิลและเติมเงิน ↗</a> · เปิดเดโมแยก ไม่ตัดเงินจริง ไม่รวมในยอดสาขา</p>
     <p id="availability"></p>
     <button id="verify" type="button" disabled>ตรวจสอบบัญชี Sandbox</button>
     <p role="status" hidden id="message"></p>

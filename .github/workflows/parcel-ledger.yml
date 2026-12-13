@@ -26,6 +26,7 @@ jobs:
         run: |
           find Admin server -name '*.php' -not -path '*/assets/*' -print0 | xargs -0 -n1 php -l
           node --check Admin/assets/js/parcel.js
+          node --test parcel/test/bills.test.js
       - name: Test against a disposable local database with provider calls mocked
         env:
           PARCEL_DB_NAME: parcel_integration_test

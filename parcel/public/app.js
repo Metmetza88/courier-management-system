@@ -1,3 +1,4 @@
+import {services,samples,defaultFees,reviewBill,recordBill,billSummary} from './bills.js'
 import {example,initialPricing,carriers,sampleRates,satang,totals} from './model.js'
 const $=s=>document.querySelector(s)
 const app=$('#app'), modal=$('#modal')
@@ -6,6 +7,12 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const money=n=>'฿'+(n/100).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})
 const number=n=>(n/100).toFixed(2)
 const icons={
+ power:'M14 2 4 14h7l-1 8 10-12h-7z',
+ water:'M12 2C10 6 5 10 5 15a7 7 0 1 0 14 0c0-5-5-9-7-13z M9 15q0 3 3 3',
+ phone:'M5 3h4l2 5-3 2q2 4 6 6l2-3 5 2v4q0 2-2 2C11 21 3 13 3 5q0-2 2-2z',
+ wifi:'M2 8Q12 0 22 8 M5 12q7-6 14 0 M8 16q4-4 8 0 M12 20h.01',
+ airtime:'M6 2h12v20H6z M11 19h2 M9 10h6 M12 7v6',
+ tv:'M2 5h20v13H2z M8 22h8 M12 18v4 M10 9l5 3-5 2z',
  pos:'M3 3h18v13H3z M8 21h8 M12 16v5 M7 8h5 M7 11h9',
  box:'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5',
  truck:'M2 17V5h12v12H8 M14 9h4l4 5v3h-2 M14 17h2 M8 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M20 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
@@ -23,15 +30,15 @@ const button=(action,title,cls='',id='')=>`<button type="button" class="${cls}" 
 const input=(key,label,value='',type='text',extra='')=>`<label>${label}<input required name="${key}" type="${type}" value="${esc(value)}" ${extra}></label>`
 const price=(key,label,n,extra='')=>input(key,label,number(n),'number',`min="0" step="0.01" max="9999999" ${extra}`)
 const row=(label,value,cls='')=>`<div class="line ${cls}"><span>${label}</span><b>${value}</b></div>`
-let busy=false,timer,page='pos',inputData=structuredClone(example),quote,selected,pricing
-const state={branch:'สตึก',user:{username:'ร้านตัวอย่าง',role:'owner'},pricing:{...initialPricing},orders:[],ledger:[],balance:500000}
+let busy=false,timer,page=location.hash==='#bills'?'bill':'pos',inputData=structuredClone(example),quote,selected,pricing
+const state={branch:'สตึก',user:{username:'ร้านตัวอย่าง',role:'owner'},pricing:{...initialPricing},orders:[],bills:[],fees:Object.fromEntries(services.map(s=>[s.id,{...defaultFees}])),ledger:[],balance:500000}
 const notify=message=>{
   clearTimeout(timer); const toast=$('#toast')
   toast.textContent=message; toast.hidden=false
   timer=setTimeout(()=>toast.hidden=true,4800)
 }
 function render(){
-  const links=[['pos','รับพัสดุ'],['box','รายการ'],['wallet','กระเป๋า'],['report','รายงาน'],['shop','ตั้งค่า']]
+  const links=[['pos','รับพัสดุ'],['bill','จ่ายบิล'],['box','รายการ'],['wallet','กระเป๋า'],['report','รายงาน'],['shop','ตั้งค่า']]
   const current=links.find(l=>l[0]===page) || links[0]
   page=current[0]
   const role={owner:'เจ้าของร้าน',staff:'พนักงาน',system:'เจ้าของระบบ'}[state.user.role]
@@ -39,11 +46,12 @@ function render(){
   <footer>CHAYLUEKLAB EXPRESS<br>SMART PARCEL PRO</footer></aside>
   <main><header><div class="mini">${brand}</div><div class="branch">${icon('shop')} ${esc(state.branch||'บริหารแฟรนไชส์')}</div>
   <div class="profile"><span class="badge">DEMO</span><div class="avatar">${esc(state.user.username[0])}</div><div class="who">${esc(state.user.username)}<small>${role}</small></div></div></header>
-  <section><div class="heading"><div><h1>${page==='pos'?'รับพัสดุหน้าร้าน':current[1]}${page==='pos'?' <span>POS</span>':''}</h1><p>ข้อมูลจำลอง • ไม่ส่งพัสดุจริง • โหลดใหม่เพื่อล้างรายการ</p></div>
+  <section><div class="heading"><div><h1>${page==='pos'?'รับพัสดุหน้าร้าน':current[1]}${page==='pos'?' <span>POS</span>':''}</h1><p>ข้อมูลจำลอง • ${page==='pos'?'ไม่ส่งพัสดุจริง':'ไม่ตัดเงินจริง'} • โหลดใหม่เพื่อล้างรายการ</p></div>
   <div class="credit">${icon('wallet')} เครดิตทดลอง <b>${money(state.balance)}</b></div></div>
   <div id="content"></div></section></main>`
-  $('#content').innerHTML=({pos,box:orders,wallet,report,shop:settings})[page]()
+  $('#content').innerHTML=({pos,bill:bills,box:orders,wallet,report,shop:settings})[page]()
   if(page==='pos') summary()
+  if(page==='bill') updateUtility()
 }
 function address(side,title) {
   const a=inputData[side]
@@ -138,17 +146,78 @@ function receipt(i){
   ${row('ราคาขาย',money(o.sale))}${row('ค่าบริการ',money(o.fee))}${row('ส่วนลด',money(o.discount))}${row('ยอดสุทธิ',money(o.net),'total')}${row('ต้นทุน',money(o.cost))}${row('กำไร',money(o.profit),o.profit<0?'loss':'gain')}${row('COD แยกจากยอดสุทธิ',money(o.cod))}
   <p class="note">ไม่ใช่ใบรับฝาก ไม่มีเลขพัสดุ และไม่มีการชำระเงินจริง</p>${button('nav','ดูรายงาน','primary','report')}${button('nav','รับพัสดุถัดไป','quiet','pos')}`)
 }
+let service=services[0], pendingBill=null
+function bills(){
+  const fees=state.fees[service.id]
+  const next=samples.find(s=>!state.bills.some(b=>b.ref==='DEMO-'+service.id.toUpperCase()+'-'+s))
+  return `<div class="columns"><div class="stack">
+    <article class="card">
+      <h2>${icon('bill')} เลือกบริการ <small>ทดลองเท่านั้น</small></h2>
+      <div class="services">${services.map(s=>`<button type="button" data-act="service" data-id="${s.id}" aria-pressed="${service===s}">${icon(s.id)}${s.name}</button>`).join('')}</div>
+    </article>
+    <form id="utility" class="card">
+      <h2>${icon(service.id)} ${service.name} <small>บิลจำลอง</small></h2>
+      <p class="note">ใช้ข้อมูลตัวอย่างเท่านั้น ไม่มีการส่งเงินหรือชำระบิลจริง</p>
+      <label>เลือกบิลตัวอย่าง<select name="sample">${samples.map(s=>`<option value="${s}" ${next===s?'selected':''}>${'DEMO-'+service.id.toUpperCase()+'-'+s}</option>`).join('')}</select></label>
+      ${price('amount','ยอดบิล (บาท)',service.amount)}
+      <div class="grid">${price('fee','ค่าบริการร้าน (บาท)',fees.fee)}${price('cost','ต้นทุนบริการ (บาท)',fees.cost)}</div>
+      <div id="utilityTotal" aria-live="polite"></div>
+      <button class="primary">ตรวจสอบยอดทดลอง</button>
+    </form>
+  </div>
+  <article class="card">
+    <h2>${icon('bill')} ประวัติจ่ายบิล <small>${state.bills.length} รายการ</small></h2>
+    ${state.bills.map((b,i)=>`<button type="button" class="billEntry" data-act="billDetail" data-id="${i}"><span>${b.name}<small>${b.ref}</small></span><b>${money(b.total)}</b></button>`).join('') || '<p>ยังไม่มีบิลทดลอง</p>'}
+    ${row('เครดิตทดลองคงเหลือ',money(state.balance))}
+    ${button('nav','ดูรายงาน','quiet','report')}
+  </article></div>`
+}
+function billDraft(){
+  return {service:service.id,...Object.fromEntries(new FormData($('#utility')))}
+}
+function updateUtility(){
+  const output=$('#utilityTotal'), submit=$('#utility button.primary')
+  try {
+    const b=reviewBill(state,billDraft())
+    output.innerHTML=row('กำไรจากค่าบริการ',money(b.profit),b.profit<0?'loss':'gain')+
+      row('ยอดรับจากลูกค้า',money(b.total),'total')
+    submit.disabled=false
+  }catch(err){
+    output.innerHTML=`<p class="loss">${esc(err.message)}</p>`
+    submit.disabled=true
+  }
+}
+function billDialog(item,review=false){
+  dialog(review?'ตรวจสอบก่อนบันทึก':'สรุปบิลทดลอง',`
+    <div class="selected">${row(item.name,item.ref)}</div>
+    ${row('ยอดบิล',money(item.principal))}${row('ค่าบริการร้าน',money(item.fee))}
+    ${row('ยอดรับจากลูกค้า',money(item.total),'total')}
+    ${row('หักเครดิตทดลอง',money(item.debit))}${row('ต้นทุนบริการ',money(item.cost))}
+    ${row('กำไรจากค่าบริการ',money(item.profit),item.profit<0?'loss':'gain')}
+    <p class="note">DEMO · ไม่มีการจ่ายเงินจริง ใช้เป็นหลักฐานชำระเงินไม่ได้</p>
+    ${review?button('confirmBill','ยืนยันบันทึกทดลอง','primary')+button('close','กลับไปแก้ไข','quiet'):button('nav','ดูรายงาน','primary','report')}`)
+}
 function wallet(){
-  return `<div class="stack"><article class="card"><h2>${icon('wallet')} เครดิตทดลองคงเหลือ</h2><div class="big">${money(state.balance)}</div><p>หักต้นทุนจำลองเมื่อสร้างรายการ ไม่มีการโอนเงินจริง</p>
+  return `<div class="stack"><article class="card"><h2>${icon('wallet')} เครดิตทดลองคงเหลือ</h2><div class="big">${money(state.balance)}</div><p>หักต้นทุนพัสดุ หรือยอดบิลรวมต้นทุนบริการ ไม่มีการโอนเงินจริง</p>
   ${button('topup','เพิ่มเครดิตทดลอง 1,000 บาท','secondary')}</article>
   <article class="card"><h2>ประวัติเครดิตทดลอง</h2>${state.ledger.map(o=>row(o.label,money(o.amount),o.amount>0?'gain':'')).join('')}${row('เครดิตตั้งต้น',money(500000))}</article></div>`
 }
 function report(){
+  const b=billSummary(state.bills)
   const sum=k=>state.orders.reduce((total,o)=>total+o[k],0)
   return `<div class="stack"><article class="card"><h2>${icon('report')} กำไรทดลอง · ${esc(state.branch)}</h2>
-  <div class="big ${sum('profit')<0?'loss':'gain'}">${money(sum('profit'))}</div>
+  <div class="big ${sum('profit')+b.profit<0?'loss':'gain'}">${money(sum('profit')+b.profit)}</div>
+  ${row('กำไรจากพัสดุ',money(sum('profit')))}${row('กำไรจากจ่ายบิล',money(b.profit))}
+  ${row('รายได้ร้านรวม',money(sum('net')+b.fee),'total')}
+  </article>
+  <article class="card"><h2>${icon('bill')} จ่ายบิล <small>${state.bills.length} รายการ</small></h2>
+  ${row('ยอดบิลที่รับแทน',money(b.principal))}${row('ค่าบริการร้าน',money(b.fee))}${row('ต้นทุนบริการ',money(b.cost))}
+  ${row('ยอดรับจากลูกค้า',money(b.total))}
+  <p class="note">เฉพาะค่าบริการเป็นรายได้ร้าน กำไรหักต้นทุนบริการแล้ว</p>
+  ${button('nav','ดูประวัติจ่ายบิล','quiet','bill')}</article>
+  <article class="card"><h2>${icon('box')} พัสดุ</h2>
   ${row('จำนวนพัสดุ',state.orders.length+' กล่อง')}${row('ยอดขายก่อนส่วนลด',money(sum('sale')))}${row('ค่าบริการ',money(sum('fee')))}${row('ส่วนลด',money(sum('discount')))}${row('รายได้สุทธิ',money(sum('net')),'total')}${row('ต้นทุนรวม',money(sum('cost')))}
-  </article><article class="card"><h2>${icon('wallet')} เก็บเงินปลายทาง</h2>${row('ยอด COD ทดลอง',money(sum('cod')))}<p>แยกเงินปลายทางออกจากรายได้ร้านและกำไร</p></article>${!state.orders.length?empty('ยังไม่มีรายได้ทดลอง'):button('nav','ดูรายการพัสดุ','quiet','box')}</div>`
+  </article><article class="card"><h2>${icon('wallet')} เก็บเงินปลายทาง</h2>${row('ยอด COD ทดลอง',money(sum('cod')))}<p>แยกเงินปลายทางออกจากรายได้ร้านและกำไร</p></article>${!state.orders.length?(!state.bills.length?empty('ยังไม่มีรายได้ทดลอง'):''):button('nav','ดูรายการพัสดุ','quiet','box')}</div>`
 }
 function settings(){
   const p=state.pricing
@@ -166,6 +235,7 @@ function navigate(next){
   window.scrollTo(0,0)
 }
 document.addEventListener('input',e=>{
+  if(e.target.form?.id==='utility') updateUtility()
   if(e.target.form?.id==='bill') recalculate()
   if(e.target.form?.id==='parcel'){
     parcelInput()
@@ -177,7 +247,23 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button[data-act]')
   if(!b)return
   const {act,id}=b.dataset
-  if(act==='close') modal.close()
+  if(act==='close') {pendingBill=null;modal.close()}
+  if(act==='service'){
+    service=services.find(s=>s.id===id)
+    render()
+  }
+  if(act==='billDetail') billDialog(state.bills[Number(id)])
+  if(act==='confirmBill' && pendingBill && modal.open){
+    const draft=pendingBill
+    pendingBill=null
+    modal.close()
+    try{
+      const item=recordBill(state,draft)
+      state.fees[draft.service]={fee:item.fee,cost:item.cost}
+      render()
+      billDialog(item)
+    }catch(err){updateUtility();notify(err.message)}
+  }
   if(act==='nav') {
     if (page==='pos' && $('#parcel')) parcelInput()
     navigate(id)
@@ -209,7 +295,11 @@ document.addEventListener('submit',e=>{
   const f=e.target,values=Object.fromEntries(new FormData(f))
   busy=true
   try{
-    if(f.dataset.form==='address'){
+    if(f.id==='utility'){
+      const draft=billDraft()
+      billDialog(reviewBill(state,draft),true)
+      pendingBill=draft
+    }else if(f.dataset.form==='address'){
       const side=f.dataset.id
       inputData[side]={...inputData[side],...values}
       quote=selected=null
