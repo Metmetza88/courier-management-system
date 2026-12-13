@@ -80,7 +80,15 @@ def _send(req, sensitive, opener=None, limit=1048576):
         _check(all(s not in decoded for s in sensitive))
         return result
     except urllib.error.HTTPError as exc:
-        raise SandboxError(f"http_{exc.code}") from None
+        kind = (
+            {"application/json": "json", "text/html": "html"}.get(
+                exc.headers.get_content_type(), "other"
+            )
+            if exc.headers
+            else "other"
+        )
+        exc.close()
+        raise SandboxError(f"http_{exc.code}_{kind}") from None
     except (OSError, http.client.HTTPException):
         raise SandboxError("transport") from None
     except (ValueError, RecursionError, ArithmeticError):
@@ -110,10 +118,18 @@ def _post(path, fields, opener=None):
         content_type = "application/json"
         body = json.dumps(fields).encode()
     req = urllib.request.Request(
-        BASE_URL + path + "/", data=body, headers={"Content-Type": content_type}
+        BASE_URL + path + "/",
+        data=body,
+        headers={
+            "Content-Type": content_type,
+            "Accept": "application/json",
+            "User-Agent": "CHAYLUEKLAB-Smart-Parcel-Pro/1.0 (Sandbox)",
+        },
     )
     result = _send(req, [key], opener, 12 * 1024 * 1024 if path == "label" else 1048576)
     if result.get("status") is False:
+        if "invalid api key" in str(result.get("message", "")).lower():
+            raise SandboxError("invalid_key")
         raise SandboxError("rejected")
     _check(result.get("status") is True)
     return result
