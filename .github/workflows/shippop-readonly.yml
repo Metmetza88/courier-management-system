@@ -25,9 +25,10 @@ jobs:
         run: |
           if [[ -z "$SHIPPOP_EMAIL" ]]; then
             echo "::warning::Missing SHIPPOP_EMAIL. Member check unavailable."
+            exit 1
           fi
           if [[ -z "$SHIPPOP_API_KEY" ]]; then
             echo "::warning::Missing SHIPPOP_API_KEY. Live checks skipped."
-            exit 0
+            exit 1
           fi
           python3 smart_parcel_python/check_sandbox.py

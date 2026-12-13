@@ -11,7 +11,7 @@ import urllib.request
 from decimal import Decimal
 
 BASE_URL = "https://mkpservice.shippop.dev/"
-TARGETS = {"JNTP", "JNTD", "JNT", "FLE", "FLEDS", "EMST", "THP"}
+TARGETS = {"JNTP", "JNTD", "JNT", "FLE", "FLEDS", "EMST", "THP", "SPX"}
 
 
 class SandboxError(RuntimeError):
@@ -169,6 +169,8 @@ def services(parcel, *, opener=None):
             )
             continue
         # price already includes fuel and area surcharges per section 2.1.
+        if parcel.get("cod_amount") and not {"price_cod", "price_cod_vat"} <= row.keys():
+            continue
         cost = (
             _amount(row.get("price"))
             + _amount(row.get("price_cod", 0))
@@ -197,7 +199,7 @@ def book(parcel, code, reference):
     item = {**parcel, "courier_code": code, "meta": {"ref_no_1": reference}}
     result = _post(
         "booking",
-        {"email": _secret("SHIPPOP_EMAIL"), "data": [item]},
+        {"email": _secret("SHIPPOP_EMAIL"), "force_confirm": 0, "data": [item]},
     )
     row = _single(result.get("data"))
     if row.get("status") is False:
@@ -208,6 +210,8 @@ def book(parcel, code, reference):
         and row.get("courier_code") == code
         and re.fullmatch("[1-9][0-9]{0,19}", purchase)
     )
+    if parcel.get("cod_amount"):
+        _check({"total_cod_charge", "total_cod_charge_vat"} <= result.keys())
     cost = (
         _amount(result.get("total_price"))
         + _amount(result.get("total_cod_charge", 0))

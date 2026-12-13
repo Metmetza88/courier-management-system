@@ -30,17 +30,15 @@ def main():
     for name, operation in [
         ("member", shippop.member),
         ("pricelist 10400-10500 1kg", lambda: shippop.services(sample())),
+        ("J&T direct check", lambda: shippop.services(dict(sample(), courier_code="JNTP"))),
+        ("J&T dropoff check", lambda: shippop.services(dict(sample(), courier_code="JNTD"))),
     ]:
         try:
             result = operation()
             print(name, "OK")
             if isinstance(result, list):
-                # Single-run private report for the owner. Only route rates, no credentials.
-                import base64, subprocess
-                report=",".join(r["courier_code"]+"="+r["cost_thb"] for r in result if r["available"])
-                encrypted=subprocess.run(["openssl","pkeyutl","-encrypt","-pubin","-inkey","smart_parcel_python/quote-report.pem","-pkeyopt","rsa_padding_mode:oaep"],
-                    input=report.encode(),capture_output=True,check=True,env={"PATH":"/usr/bin:/bin"})
-                print("Route-report",base64.b64encode(encrypted.stdout).decode())
+                if not result:
+                    print("No validated service for this inquiry")
                 for row in result:
                     print(
                         row["courier_code"],
