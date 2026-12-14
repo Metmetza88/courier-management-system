@@ -1,0 +1,35 @@
+name: SHIPPOP Sandbox (safe checks only)
+on:
+  push:
+    branches: [feature/smart-parcel-pro]
+    paths:
+      - 'parcel/**'
+      - 'smart_parcel_python/**'
+      - '.github/workflows/shippop-sandbox.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  python-safe-tests:
+    if: github.repository == 'Metmetza88/courier-management-system' && github.ref == 'refs/heads/feature/smart-parcel-pro'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run offline Python safety tests
+        run: python3 -m unittest discover -s smart_parcel_python -p 'test_*.py' -v
+  node-safe-tests:
+    if: github.repository == 'Metmetza88/courier-management-system' && github.ref == 'refs/heads/feature/smart-parcel-pro'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check Node syntax without network or secrets
+        run: |
+          node --check parcel/shippop.js
+          node --check parcel/integration.js
+          node --check parcel/smoke.js
