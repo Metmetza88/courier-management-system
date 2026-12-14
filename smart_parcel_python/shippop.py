@@ -170,35 +170,44 @@ def services(parcel, *, opener=None):
     return _rates(_single(result.get("data")))
 
 
+PRICE_SETTINGS = (
+    "SHIPPOP_SANDBOX_API_KEY",
+    "SHIPPOP_BASE_URL",
+    "SHIPPOP_MARKET_ID",
+    "SHIPPOP_EMAIL",
+)
+
+
 def check_pricelist(parcel):
-    """One sandbox batch. Only the API key belongs in the price request."""
-    for name in (
-        "SHIPPOP_SANDBOX_API_KEY",
-        "SHIPPOP_BASE_URL",
-        "SHIPPOP_MARKET_ID",
-        "SHIPPOP_EMAIL",
-    ):
-        _secret(name)
-    data = {
-        str(index): {**parcel, "courier_code": code, "showall": 0}
-        for index, code in enumerate(PRICE_CHECK)
+    return {
+        code: price is not None for code, price in sandbox_prices([parcel])[0].items()
     }
+
+
+def sandbox_prices(parcels):
+    """Quote only the three named carriers. Return decimal strings or None per sample."""
+    for name in PRICE_SETTINGS:
+        _secret(name)
+    data = {}
+    for parcel in parcels:
+        for code in PRICE_CHECK:
+            data[str(len(data))] = {**parcel, "courier_code": code, "showall": 0}
     rows = _post("pricelist", {"data": data}).get("data")
     if isinstance(rows, list):
         rows = {str(i): row for i, row in enumerate(rows)}
     _check(isinstance(rows, dict) and rows.keys() == data.keys())
-    available = {}
+    prices = [dict.fromkeys(PRICE_CHECK) for _ in parcels]
     for index, item in data.items():
         code = item["courier_code"]
         row = rows[index]
         _check(isinstance(row, dict) or row == [])
         if code not in row:
-            available[code] = False
             continue
         rates = _rates({code: row[code]})
         _check(len(rates) == 1)
-        available[code] = rates[0]["available"]
-    return available
+        if rates[0]["available"]:
+            prices[int(index) // len(PRICE_CHECK)][code] = rates[0]["cost_thb"]
+    return prices
 
 
 def _rates(rows):
