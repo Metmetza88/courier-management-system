@@ -1,3 +1,4 @@
+import {showSlip} from './print.js'
 import {services,samples,defaultFees,reviewBill,recordBill,billSummary} from './bills.js'
 import {example,initialPricing,carriers,sampleRates,satang,totals} from './model.js'
 const $=s=>document.querySelector(s)
@@ -145,7 +146,11 @@ function receipt(i){
   const o=state.orders[i]
   dialog('สรุปรายการทดลอง',`<div class="selected"><b>${esc(carriers[o.code])}</b><p>${esc(o.from)} · ${esc(o.to)} · ${o.weight} กรัม</p></div>
   ${row('ราคาขาย',money(o.sale))}${row('ค่าบริการ',money(o.fee))}${row('ส่วนลด',money(o.discount))}${row('ยอดสุทธิ',money(o.net),'total')}${row('ต้นทุน',money(o.cost))}${row('กำไร',money(o.profit),o.profit<0?'loss':'gain')}${row('COD แยกจากยอดสุทธิ',money(o.cod))}
-  <p class="note">ไม่ใช่ใบรับฝาก ไม่มีเลขพัสดุ และไม่มีการชำระเงินจริง</p>${button('nav','ดูรายงาน','primary','report')}${button('nav','รับพัสดุถัดไป','quiet','pos')}`)
+  <p class="note">ไม่ใช่ใบรับฝาก ไม่มีเลขพัสดุ และไม่มีการชำระเงินจริง</p>${button('printSlip','พิมพ์สรุปรายการทดลอง','quiet')}${button('nav','ดูรายงาน','primary','report')}${button('nav','รับพัสดุถัดไป','quiet','pos')}`)
+  modal.querySelector('[data-act=printSlip]').onclick=()=>showSlip({
+    name:carriers[o.code],branch:state.branch,mode:'DEMO · ตัวอย่างเท่านั้น',parcel:true,
+    weight:o.weight,amount:o.sale,fee:o.fee,discount:o.discount,total:o.net
+  })
 }
 let service=services[0], pendingBill=null
 function bills(){
@@ -196,7 +201,12 @@ function billDialog(item,review=false){
     ${row('หักเครดิตทดลอง',money(item.debit))}${row('ต้นทุนบริการ',money(item.cost))}
     ${row('กำไรจากค่าบริการ',money(item.profit),item.profit<0?'loss':'gain')}
     <p class="note">DEMO · ไม่มีการจ่ายเงินจริง ใช้เป็นหลักฐานชำระเงินไม่ได้</p>
-    ${review?button('confirmBill','ยืนยันบันทึกทดลอง','primary')+button('close','กลับไปแก้ไข','quiet'):button('nav','ดูรายงาน','primary','report')}`)
+    ${review?'':button('printSlip','พิมพ์สรุปรายการทดลอง','quiet')}
+  ${review?button('confirmBill','ยืนยันบันทึกทดลอง','primary')+button('close','กลับไปแก้ไข','quiet'):button('nav','ดูรายงาน','primary','report')}`)
+  if(!review)modal.querySelector('[data-act=printSlip]').onclick=()=>showSlip({
+    name:item.name,branch:state.branch,mode:'DEMO · ตัวอย่างเท่านั้น',
+    amount:item.principal,fee:item.fee,discount:0,total:item.total
+  })
 }
 function wallet(){
   return `<div class="stack"><article class="card"><h2>${icon('wallet')} เครดิตทดลองคงเหลือ</h2><div class="big">${money(state.balance)}</div><p>หักต้นทุนพัสดุ หรือยอดบิลรวมต้นทุนบริการ ไม่มีการโอนเงินจริง</p>

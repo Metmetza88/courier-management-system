@@ -1,5 +1,5 @@
-const cache='parcel-demo-v4'
-const shell=['./index.html','./chaylueklab-express.png','./style.css','./app.js','./journal.js','./journal-store.js','./journal.css','./journal.html','./bills.js','./model.js','./icon.svg','./manifest.webmanifest','./192.png','./512.png','./thai.woff2','./latin.woff2']
+const cache='parcel-demo-v5'
+const shell=['./index.html','./chaylueklab-express.png','./style.css','./app.js','./print.js','./print.css','./journal.js','./journal-store.js','./journal.css','./journal.html','./bills.js','./model.js','./icon.svg','./manifest.webmanifest','./192.png','./512.png','./thai.woff2','./latin.woff2']
 self.addEventListener('install',event=>event.waitUntil(caches.open(cache).then(c=>c.addAll(shell))))
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('parcel-demo-') && k!==cache).map(k=>caches.delete(k))))))
 self.addEventListener('fetch',event=>{

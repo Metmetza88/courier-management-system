@@ -1,3 +1,4 @@
+import {showDay,showSlip} from './print.js'
 import {satang} from './model.js'
 import {kinds,parcels,dayAt,today,amounts,rollup,csv,branchStore,deviceStore,backup,readBackup} from './journal-store.js'
 
@@ -29,6 +30,7 @@ root.innerHTML=`
       <button class="quiet" id="reload">โหลดใหม่</button>
       ${local?'<button class="quiet" id="backup">สำรอง / นำเข้า</button>':''}
     </div>
+    <div class="printHelp"><button class="quiet" id="samplePrint">ลองพิมพ์ตัวอย่าง</button><span>พิมพ์ของร้านได้โดยแตะรายการที่บันทึกแล้ว</span></div>
     <div class="overview">
       <div><small>กำไรรวม</small><b id="profit"></b></div>
       <div><small>รายได้ร้าน</small><b id="revenue"></b></div>
@@ -55,6 +57,7 @@ root.innerHTML=`
         <article class="card">
           <h2>สรุปประจำวัน <small id="count"></small></h2>
           <div id="summaryRows"></div>
+          <button type="button" class="secondary" id="dailyPrint">พิมพ์สรุปประจำวัน · A4</button>
           <button type="button" class="quiet" id="export">ดาวน์โหลด CSV</button>
         </article>
         <article class="card">
@@ -69,6 +72,7 @@ root.innerHTML=`
 </section>
 <dialog id="review"><h2 id="reviewTitle"></h2><div id="reviewRows"></div>
 <p class="note">บันทึกภายในร้านเท่านั้น ใช้เป็นหลักฐานการชำระเงินไม่ได้</p>
+<button type="button" class="secondary" id="slip">พิมพ์สรุปรายการ</button>
 <button type="button" class="primary" id="commit"></button>
 <button type="button" class="quiet" data-close>กลับ</button></dialog>
 <dialog id="transfer"><h2>สำรองสมุดทั้งเล่ม</h2>
@@ -116,7 +120,7 @@ function display(){
   const freight=rollup(rows.filter(r=>parcels.includes(r.kind)))
   row(stats,'กำไรจากพัสดุ',money(freight.profit))
   row(stats,'กำไรจากบิลและเติมเงิน',money(summary.profit-freight.profit))
-  get('export').disabled=!rows.length
+  get('export').disabled=get('dailyPrint').disabled=!rows.length
   renderRows()
 }
 function renderRows(){
@@ -139,6 +143,7 @@ function renderRows(){
   get('more').hidden=filtered.length<=count
 }
 async function refresh(note=''){
+  status('')
   rows=[]
   display()
   count=20
@@ -191,10 +196,27 @@ function review(item,adding){
   row(container,'กำไร',money(calc.profit))
   if(item.voided)row(container,'ยกเลิกแล้ว',dayAt(item.voided))
   pending={item,adding,branchId:branch()}
+  get('slip').hidden=adding||!!item.voided
   get('commit').hidden=!adding&&!canVoid
   get('commit').textContent=adding?'ยืนยันจดลงสมุด':'ยกเลิกรายการในสมุด'
   modal.showModal()
 }
+const source=()=>local?'จดในเครื่อง':'STAGING · ทดลองเท่านั้น'
+get('samplePrint').onclick=()=>showSlip({
+  mode:'DEMO · ตัวอย่างเท่านั้น',branch:'สาขาตัวอย่าง',name:'ค่าจัดส่งพัสดุ',parcel:true,
+  weight:1000,amount:6500,fee:500,discount:200,total:6800
+})
+function printEntry(item){
+  if(!item || item.voided)return
+  showSlip({...item,mode:source(),branch:branchName(),name:kinds.get(item.kind),
+    total:amounts(item).total,parcel:parcels.includes(item.kind)})
+}
+get('slip').onclick=()=>{if(pending&&!pending.adding)printEntry(pending.item)}
+get('dailyPrint').onclick=()=>showDay({
+  branch:branchName(),mode:source(),day:get('day').value,summary:rollup(rows),
+  voided:rows.filter(r=>r.voided).length,
+  groups:Array.from(kinds,([kind,name])=>({name,totals:rollup(rows.filter(r=>r.kind===kind))}))
+})
 entry.onsubmit=e=>{
   e.preventDefault()
   try{review(draft(),true)}catch(error){get('problem').textContent=error.message}
@@ -220,6 +242,17 @@ get('commit').onclick=()=>{
       preview()
     }else await store.void(item.ref,branchId)
     await refresh((adding?'จดลงสมุดแล้ว · ':'ยกเลิกในสมุดแล้ว · ')+item.ref)
+    if(adding){
+      const saved=rows.find(r=>r.ref===item.ref)
+      if(saved&&!saved.voided){
+        const quick=document.createElement('button')
+        quick.id='quickPrint'
+        quick.textContent='พิมพ์สรุปรายการ'
+        quick.className='secondary'
+        quick.onclick=()=>printEntry(saved)
+        get('status').append(quick)
+      }
+    }
     get('status').scrollIntoView({block:'center'})
   })
 }
@@ -273,4 +306,5 @@ run(async()=>{
   if(!local)for(const b of store.branches)get('office').add(new Option(b.branch_name,b.branch_id))
   await refresh()
   get('desk').hidden=false
+  if(local && location.hash==='#print')get('samplePrint').click()
 })

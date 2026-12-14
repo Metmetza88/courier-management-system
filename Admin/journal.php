@@ -19,6 +19,7 @@ header('Referrer-Policy: no-referrer');
 <link rel="stylesheet" href="../parcel/public/style.css">
 <link rel="stylesheet" href="../parcel/public/journal.css">
 <script type="module" src="../parcel/public/journal.js"></script>
+<link rel="stylesheet" href="../parcel/public/print.css">
 </head>
 <body><div id="journal"></div></body>
 </html>

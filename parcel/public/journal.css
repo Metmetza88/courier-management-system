@@ -45,3 +45,7 @@
   .bar{grid-template-columns:1fr 1fr}
   .bar label{grid-column:1/-1}
 }
+.printHelp{display:flex;gap:10px;align-items:center;font-size:.83rem;color:var(--muted);margin-bottom:14px}
+.printHelp .quiet{flex:none;background:#fff;border:1px solid #cddbec;color:#104799}
+#quickPrint,#dailyPrint,#slip{margin-top:10px}
+#review:has(#slip:not([hidden])) #commit{background:transparent;font-size:.92rem;color:#ae1a2d;box-shadow:none;margin:4px 0}
