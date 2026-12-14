@@ -14,7 +14,11 @@ and member email and does not independently attest to this market number. There 
    shippop_quotes and SELECT/INSERT/UPDATE on shippop_orders. Set PARCEL_DB_USER, PARCEL_DB_PASSWORD,
    PARCEL_DB_HOST or PARCEL_DB_SOCKET and, if needed, PARCEL_DB_NAME (default royal_express_db).
    Use the same database as the existing PHP site.
-3. Inject SHIPPOP_API_KEY and SHIPPOP_EMAIL into the Python worker only via the host's secrets manager.
+3. Inject SHIPPOP_SANDBOX_API_KEY and SHIPPOP_EMAIL into the Python worker via the host's secrets manager.
+   Existing installations can keep SHIPPOP_API_KEY for their Sandbox key. If both exist, the
+   Sandbox-specific key takes precedence. A rejection never triggers a second key attempt.
+   Leave SHIPPOP_BASE_URL unset or use only the pinned Sandbox URL above with or without a trailing slash.
+   Key presence enables price configuration checks only. It does not verify the account.
    GitHub Actions secrets are scoped to Actions. Never copy them to a file in this repository, PHP,
    command arguments, browser code or logs. Set SHIPPOP_ENABLE_READONLY=1. Keep SHIPPOP_ENABLE_WRITES
    unset until booking tests are intended. Setting it to 1 allows Sandbox booking and confirmation.

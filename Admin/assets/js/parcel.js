@@ -15,6 +15,7 @@ const phases = {
 const errors = {
   forbidden:'สิทธิ์ไม่ถูกต้อง โปรดเข้าสู่ระบบใหม่', invalid_input:'กรุณาตรวจข้อมูล ที่อยู่ โทรศัพท์ และจำนวนเงิน',
   backend_offline:'ยังเชื่อมต่อ Python Backend ไม่ได้', missing_secrets:'ยังตั้งค่า Secrets ไม่ครบ',
+  invalid_sandbox_url:'ตรวจที่อยู่ SHIPPOP ให้ตรงกับ Sandbox ก่อนเชื่อมต่อ',
   reads_disabled:'ยังไม่เปิดตรวจราคา', writes_disabled:'ยังไม่เปิดการจองและยืนยัน',
   invalid_response:'ข้อมูลตอบกลับไม่ครบ โปรดตรวจสอบสถานะก่อนทำรายการใหม่',
   rejected:'SHIPPOP ปฏิเสธคำขอ', courier_rejected:phases.courier_rejected,

@@ -67,7 +67,7 @@ def dashboard(db, scope):
         "writes": os.getenv("SHIPPOP_ENABLE_WRITES") == "1"
         and shippop.status()["secrets_configured"],
         "reads": os.getenv("SHIPPOP_ENABLE_READONLY") == "1"
-        and bool(os.getenv("SHIPPOP_API_KEY", "").strip()),
+        and shippop.price_configured(),
     }
 
 

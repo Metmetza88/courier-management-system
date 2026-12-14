@@ -24,9 +24,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def status():
-    configured = all(
-        os.environ.get(k, "").strip() for k in ("SHIPPOP_API_KEY", "SHIPPOP_EMAIL")
-    )
+    configured = price_configured() and bool(os.environ.get("SHIPPOP_EMAIL", "").strip())
     return {
         "environment": "sandbox",
         "base_url": BASE_URL,
@@ -42,6 +40,24 @@ def _secret(name):
     if not value:
         raise SandboxError("missing_secrets")
     return value
+
+
+def _api_key():
+    # Resolve before making a request. Never retry a rejected key under another account.
+    url = os.environ.get("SHIPPOP_BASE_URL", "").strip()
+    if url and url not in (BASE_URL, BASE_URL.rstrip("/")):
+        raise SandboxError("invalid_sandbox_url")
+    return os.environ.get("SHIPPOP_SANDBOX_API_KEY", "").strip() or _secret(
+        "SHIPPOP_API_KEY"
+    )
+
+
+def price_configured():
+    try:
+        _api_key()
+    except SandboxError:
+        return False
+    return True
 
 
 def _check(condition):
@@ -101,7 +117,7 @@ def _post(path, fields, opener=None):
             raise SandboxError("writes_disabled")
     elif os.environ.get("SHIPPOP_ENABLE_READONLY") != "1":
         raise SandboxError("reads_disabled")
-    key = _secret("SHIPPOP_API_KEY")
+    key = _api_key()
     if path != "tracking":
         fields = {**fields, "api_key": key}
     if path in ("confirm", "tracking_purchase"):
@@ -270,7 +286,7 @@ def label(order):
     _check(
         pdf.startswith(b"%PDF-")
         and b"%%EOF" in pdf[-1024:]
-        and _secret("SHIPPOP_API_KEY").encode() not in pdf
+        and _api_key().encode() not in pdf
     )
     return {"pdf": result["pdf"]}
 

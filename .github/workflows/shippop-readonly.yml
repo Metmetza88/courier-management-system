@@ -1,7 +1,7 @@
 name: SHIPPOP Sandbox read-only verification
 on:
   push:
-    branches: [codex/shippop-sandbox-b3703]
+    branches: [codex/shippop-sandbox-b3703, codex/shippop-branch-ledger]
     paths:
       - 'smart_parcel_python/shippop.py'
       - 'smart_parcel_python/check_sandbox.py'
@@ -11,24 +11,34 @@ permissions:
   contents: read
 jobs:
   verify:
-    if: github.repository == 'Metmetza88/courier-management-system' && (github.ref == 'refs/heads/codex/shippop-sandbox-b3703' || github.ref == 'refs/heads/main')
+    if: >-
+      github.repository == 'Metmetza88/courier-management-system' &&
+      (github.ref == 'refs/heads/codex/shippop-sandbox-b3703' ||
+       github.ref == 'refs/heads/main' ||
+       (github.event_name == 'push' && github.ref == 'refs/heads/codex/shippop-branch-ledger' &&
+        github.event.before == 'b2b5af8fdabe3f639b2cf406f34195b6732656c1' && github.run_attempt == 1))
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Check membership and route without booking
+      - name: Check sandbox availability without booking
         env:
-          SHIPPOP_API_KEY: ${{ secrets.SHIPPOP_API_KEY }}
-          SHIPPOP_EMAIL: ${{ secrets.SHIPPOP_EMAIL }}
+          SHIPPOP_API_KEY: ${{ secrets.SHIPPOP_SANDBOX_API_KEY || secrets.SHIPPOP_API_KEY }}
+          SHIPPOP_EMAIL: ${{ github.ref != 'refs/heads/codex/shippop-branch-ledger' && secrets.SHIPPOP_EMAIL || '' }}
+          SHIPPOP_BASE_URL: ${{ secrets.SHIPPOP_BASE_URL }}
+          SHIPPOP_ENABLE_WRITES: '0'
         run: |
-          if [[ -z "$SHIPPOP_EMAIL" ]]; then
-            echo "::warning::Missing SHIPPOP_EMAIL. Member check unavailable."
+          if [[ -z "$SHIPPOP_API_KEY" ]]; then
+            echo "::warning::Missing Sandbox API key. Live checks skipped."
             exit 1
           fi
-          if [[ -z "$SHIPPOP_API_KEY" ]]; then
-            echo "::warning::Missing SHIPPOP_API_KEY. Live checks skipped."
+          if [[ "$GITHUB_REF" == 'refs/heads/codex/shippop-branch-ledger' ]]; then
+            exec python3 smart_parcel_python/check_sandbox.py --prices-only
+          fi
+          if [[ -z "$SHIPPOP_EMAIL" ]]; then
+            echo "::warning::Missing SHIPPOP_EMAIL. Member check unavailable."
             exit 1
           fi
           python3 smart_parcel_python/check_sandbox.py

@@ -25,25 +25,43 @@ def sample():
     }
 
 
-def main():
+def check_prices():
+    """Report only the known carrier codes. A missing rate is not an entitlement decision."""
+    rows = shippop.services(sample())
+    returned = {row["courier_code"]: row["available"] for row in rows}
+    available = False
+    for code in ("JNTP", "JNTD", "FLE", "EMST", "SPX"):
+        if code not in returned:
+            state = "no_validated_rate"
+        else:
+            state = "available" if returned[code] else "unavailable"
+            available |= returned[code]
+        print(code, state)
+    return available
+
+
+def main(prices_only=False):
+    os.environ["SHIPPOP_ENABLE_READONLY"] = "1"
+    os.environ["SHIPPOP_ENABLE_WRITES"] = "0"
     failed = False
-    for name, operation in [
-        ("member", shippop.member),
-        ("pricelist 10400-10500 1kg", lambda: shippop.services(sample())),
-        ("J&T direct check", lambda: shippop.services(dict(sample(), courier_code="JNTP"))),
-        ("J&T dropoff check", lambda: shippop.services(dict(sample(), courier_code="JNTD"))),
-    ]:
+    probes = [("pricelist 10400-10500 1kg", check_prices)]
+    if not prices_only:
+        probes.insert(0, ("member", shippop.member))
+        probes.extend([
+            ("JNTP", lambda: shippop.services(dict(sample(), courier_code="JNTP"))),
+            ("JNTD", lambda: shippop.services(dict(sample(), courier_code="JNTD"))),
+        ])
+    for name, operation in probes:
         try:
             result = operation()
-            print(name, "OK")
             if isinstance(result, list):
-                if not result:
-                    print("No validated service for this inquiry")
-                for row in result:
-                    print(
-                        row["courier_code"],
-                        "available" if row["available"] else "unavailable",
-                    )
+                found = any(row["courier_code"] == name and row["available"] for row in result)
+                print(name, "direct query", "available" if found else "no_available_rate")
+            elif not result:
+                print(name, "FAIL no available target rate")
+                failed = True
+            elif name == "member":
+                print("member OK")
         except shippop.SandboxError as exc:
             print(
                 name,
@@ -51,10 +69,11 @@ def main():
                 if str(exc) == "missing_secrets"
                 else "FAIL " + str(exc),
             )
-            failed = True
+            return 1
     return int(failed)
 
 
 if __name__ == "__main__":
-    os.environ["SHIPPOP_ENABLE_READONLY"] = "1"
-    sys.exit(main())
+    if sys.argv[1:] not in ([], ["--prices-only"]):
+        sys.exit("Unsupported check")
+    sys.exit(main(prices_only=bool(sys.argv[1:])))
