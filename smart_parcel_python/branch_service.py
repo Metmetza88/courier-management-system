@@ -48,9 +48,11 @@ def label_pdf(order):
         source = base64.b64decode(shippop.label(order)["pdf"], validate=True)
         doc = PdfReader(io.BytesIO(source), strict=True)
         require(not doc.is_encrypted and len(doc.pages) == 1, "invalid_pdf")
-        page = doc.pages[0]
-        page.transfer_rotation_to_content()
-        page.pop("/Annots", None)
+        # pypdf 7 disallows editing content on a reader-owned page.
+        working = PdfWriter()
+        page = working.add_page(doc.pages[0], excluded_keys=["/AA", "/Annots"])
+        if page.rotation:
+            page.transfer_rotation_to_content()
         box = page.cropbox
         width, height = float(box.width), float(box.height)
         require(1 <= width <= 2000 and 1 <= height <= 2000, "invalid_pdf")
@@ -62,7 +64,7 @@ def label_pdf(order):
         new.merge_transformed_page(page, transform)
         # Keep the Sandbox warning outside the carrier barcode area.
         from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
-        fonts = new["/Resources"].setdefault(NameObject("/Font"), DictionaryObject())
+        fonts = new["/Resources"].setdefault(NameObject("/Font"), DictionaryObject()).get_object()
         fonts[NameObject("/SandboxWarning")] = DictionaryObject({
             NameObject("/Type"): NameObject("/Font"), NameObject("/Subtype"): NameObject("/Type1"),
             NameObject("/BaseFont"): NameObject("/Helvetica-Bold")})

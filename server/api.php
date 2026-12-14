@@ -77,6 +77,10 @@ if (isset($_GET['function_code']) && $_GET['function_code'] == 'getCustomerTbleD
 } else if (isset($_GET['function_code']) && $_GET['function_code'] == 'checkPassword') {
     checkuserPassword($_POST);
 } else if (isset($_GET['function_code']) && $_GET['function_code'] == 'addEmployee') {
+    if (($_SESSION['admin'] ?? '') !== 'admin') {
+        http_response_code(403);
+        exit;
+    }
     addEmployee($_POST);
 } else if (isset($_GET['function_code']) && $_GET['function_code'] == 'addBranch') {
     addBranch($_POST);

@@ -9,11 +9,28 @@ function updateDataTable($data)
     $value = $data['value'];
     $table = $data['table'];
 
-    $sql = "UPDATE $table SET $field = '$value' where $id_fild = '$id'";
-    return mysqli_query($con, $sql);
+    // Generic edits must never be able to modify SHIPPOP costs or confirmation state.
+    $allowed = [
+        'customer' => ['customer_id', ['name','phone','address','nic','email','gender','password']],
+        'employee' => ['emp_id', ['name','phone','address','nic','email','gender','branch_id']],
+        'request' => ['request_id', ['tracking_status']],
+        'price_table' => ['price_id', ['start_area','end_area','price']]
+    ];
+    $admin = $_SESSION['admin'] ?? null;
+    if ($table === 'employee' && $field === 'password') {
+        if (!$admin || $id_fild !== 'email' || $id !== $admin) return false;
+    } else {
+        if (!isset($allowed[$table]) || $id_fild !== $allowed[$table][0] ||
+            !in_array($field, $allowed[$table][1], true)) return false;
+        if (!$admin && ($table !== 'customer' || (string)($_SESSION['customer'] ?? '') !== (string)$id)) return false;
+        if ($table === 'employee' && $admin !== 'admin' &&
+            ($field === 'branch_id' || (string)($_SESSION['employee_id'] ?? '') !== (string)$id)) return false;
+        if ($table === 'employee' && $field === 'email' && strtolower(trim($value)) === 'admin') return false;
+    }
+    $stmt = $con->prepare("UPDATE `$table` SET `$field`=? WHERE `$id_fild`=?");
+    $stmt->bind_param('ss', $value, $id);
+    return $stmt->execute();
 }
-
-
 function updateSubCatData($data)
 {
     include 'connection.php';
