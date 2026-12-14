@@ -33,6 +33,19 @@ and member email and does not independently attest to this market number. There 
    password storage and unrelated SQL handlers require independent hardening before real deployment.
    Deny web access to Database, smart_parcel_python, .git and non-public config files.
 
+## Read-only Sandbox price check
+
+With Sandbox secrets supplied to the process, `python3 smart_parcel_python/check_sandbox.py --prices-only`
+makes one POST to `/pricelist/` for a synthetic 1 kg parcel from 10400 to 10500.
+The check reports availability only for JNTP, JNTD, FLE, EMST and SPX and succeeds when at least
+one returns an available, validated rate. `no_validated_rate` means an entry was absent or unusable.
+It cannot establish carrier permissions on other routes. This mode never requests membership,
+uses an email address, creates an order or authorizes a charge.
+
+The manual GitHub Actions input `prices_only` defaults to true. Clearing it runs the existing
+member and direct J&T checks as well. Manual dispatch requires this workflow on the default branch.
+Pushing changes to the branch for PR #3 does not trigger a carrier request.
+
 ## Operating rules
 
 - One domestic box, grams and cm, test contacts only. No COD, payment, pickup or crossborder calls
