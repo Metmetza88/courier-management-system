@@ -1,0 +1,107 @@
+:root{--blue:#2454dc;--text:#14244a;--muted:#61708b;--line:#dce3ef;color:var(--text);background:#f4f7fc;font:15px/1.5 "Noto Sans Thai","Leelawadee UI",Tahoma,sans-serif}
+*{box-sizing:border-box}
+body,h1,h2,p{margin:0}
+svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.symbols{position:absolute;width:0;height:0}
+button,input,select{color:inherit;font:inherit;border:0;background:transparent;min-width:0}
+button{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0;cursor:pointer;font-weight:600;transition:background .16s,transform .16s}
+button:active{transform:translateY(1px)}
+button:focus-visible,select:focus-visible{outline:3px solid #87a6ff;outline-offset:3px}
+button:disabled{cursor:wait;opacity:.7}
+[hidden]{display:none!important}
+.wrap{width:min(1104px,92%);margin:auto}
+header{background:white;border-bottom:1px solid #e1e7f2}
+.bar,.brand,.tools,.intro,.heading,h2,.route,.control,.summary,.rate,.notice,.price,.presets,.tag{display:flex;align-items:center}
+.bar,.intro,.heading,.rate{justify-content:space-between}
+.bar{height:70px}
+.brand{font:750 23px/1 Arial,sans-serif;letter-spacing:-.95px;gap:11px}
+.brand span{width:38px;height:38px;background:var(--blue);border-radius:12px;display:grid;place-items:center;box-shadow:inset 0 0 0 1px #123bd911}
+.brand svg{width:27px;height:27px;color:white}
+.tools{gap:22px}
+.tag{color:#284da8;font:600 12px Arial,sans-serif;border-radius:20px;background:#edf3ff;padding:8px 13px;gap:8px}
+.tag:before{content:"";width:7px;height:7px;background:#3d6bfb;border-radius:50%}
+#helpBtn{font-weight:500;font-size:14px;color:#455672}
+#helpBtn:hover,.link:hover{color:#183cb0;text-decoration:underline}
+.intro{height:152px}
+h1{font-size:36px;line-height:1.35;letter-spacing:-1px}
+.intro p{color:var(--muted);margin-top:5px;font-size:16px}
+.hero{width:350px;height:auto;stroke:none;margin-right:22px}
+.grid{display:grid;grid-template-columns:1.04fr 1fr;gap:24px}
+.panel,dialog{border:1px solid #e0e6ef;background:white;border-radius:20px;padding:27px 30px;box-shadow:0 6px 16px #182c5905,0 2px 4px #182c5904}
+.heading{margin-bottom:20px}
+h2{font-size:19px;line-height:1.45;gap:10px;letter-spacing:-.25px}
+h2 svg{color:var(--blue);width:23px;height:23px}
+.link{color:var(--blue);font-size:13px;font-weight:600}
+.route{gap:14px;align-items:flex-start}
+.route>div,.dims>div{min-width:0;flex:1}
+label{font-size:14px;font-weight:500;display:block;color:#364463;margin-bottom:6px}
+.control{border:1px solid #ccd6e6;border-radius:10px;padding:0 14px;gap:10px;height:48px;box-shadow:0 1px 3px #12336004}
+.control:focus-within{border-color:#507def;box-shadow:0 0 0 3px #e4edff}
+.control input{flex:1;width:100%;font:600 17px/1 Arial,sans-serif;height:100%;padding:0;outline:none}
+input[type=number]{appearance:textfield;-moz-appearance:textfield}
+input[type=number]::-webkit-inner-spin-button{appearance:none}
+.control span{font-size:14px;color:var(--muted)}
+.dot{width:11px;height:11px;border:3px solid #3566f1;border-radius:100%;flex:none}
+.dot.end{border-color:#ff7952}
+#exchange{height:36px;width:36px;border:1px solid var(--line);color:var(--blue);border-radius:50%;margin-top:33px;flex:none}
+#exchange:hover{background:#f0f5ff}
+select{display:block;width:100%;font-size:13px;color:#526582;margin-top:7px;padding:0;line-height:1.6;text-overflow:ellipsis;cursor:pointer}
+select:disabled{color:#a44431;opacity:1}
+hr{border:0;border-top:1px solid #e7ebf3;margin:23px 0}
+.dims{display:flex;gap:15px;margin:16px 0 24px}
+#calculate{width:100%;min-height:51px;background:#2556df;color:white;font-size:16px;border-radius:11px;box-shadow:0 4px 10px #204ad61c}
+#calculate:hover{background:#1647cf}
+.results{display:flex;flex-direction:column;outline:0;scroll-margin-top:20px}
+.results .heading{margin-bottom:7px}
+#source{font-size:12px;color:#3f5f9a;background:#eff4ff;border-radius:6px;padding:4px 8px}
+.summary{gap:9px;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+.summary svg{width:16px}
+.summary i{background:#cdd6e6;width:1px;height:13px;margin:0 3px}
+#rates{display:grid;gap:12px;margin:22px 0 16px}
+.rate{border:1px solid #dfe6f0;border-radius:13px;padding:17px 16px;gap:12px;min-height:84px}
+.rate.best{background:#f1f9f6;border-color:#8dd4b9}
+.logo{flex:none;width:54px;height:45px;border-radius:9px;color:white;display:grid;align-content:center;justify-items:center;text-align:center;font:bold italic 20px/1 Arial,sans-serif;letter-spacing:-1px;overflow:hidden}
+.logo small{font:800 italic 7px/1 Arial,sans-serif;letter-spacing:.5px}
+.FLE{background:#ffdf00;color:#171c24;font-size:15px;font-weight:1000;letter-spacing:-.5px}
+.FLE small{font-size:7px}
+.JNTP{background:#e52532}
+.EMST{background:#df2337}
+.EMST svg{height:30px;width:44px;fill:#fff;stroke:none}
+.service{flex:1;min-width:0}
+.service strong{font-size:16px;letter-spacing:-.2px;display:block;line-height:1.35}
+.service>span{font-size:12px;color:var(--muted)}
+.best .service>span{color:#097651;font-weight:600}
+.price{align-items:baseline;gap:5px;color:var(--text);font:700 24px/1 Arial,sans-serif;letter-spacing:-.7px}
+.price small{font:500 13px "Noto Sans Thai",sans-serif;color:var(--muted);letter-spacing:0}
+.best .price,.best .price small{color:#087654}
+.none{font-size:14px;color:var(--muted)}
+.notice{gap:8px;align-items:flex-start;color:#5f708d;font-size:13px;line-height:1.65;margin:0 0 15px}
+.notice svg{width:17px;height:18px;margin-top:1px}
+#copy{border-top:1px solid #e5eaf2;padding-top:17px;margin-top:auto;font-size:14px}
+#copy svg{width:17px}
+.presets{gap:24px;padding:24px 0 36px}
+.presets h2{font-size:16px;white-space:nowrap}
+#options{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;flex:1}
+#options button{background:white;font-size:14px;border:1px solid var(--line);border-radius:12px;padding:13px 8px;color:#425371;line-height:1.4;gap:10px}
+#options button[aria-pressed=true],#options button:hover{background:#edf3ff;color:#214ecf;border-color:#92aff7}
+#options button svg{opacity:.86}
+#options button span{text-align:left}
+#options button small{display:block;font-size:12px;font-weight:400;color:#596d8a}
+dialog{width:min(92%,480px);color:var(--text)}
+dialog::backdrop{background:#0b1d4466}
+dialog p,dialog li,.message{font-size:15px;margin-bottom:10px;line-height:1.7;color:#465c79}
+dialog ol{padding-left:22px}
+#closeHelp{font-size:26px;color:var(--muted)}
+.message{border-radius:12px;padding:18px;background:#f5f8fd}
+@media(max-width:1000px){
+.panel{padding:22px}.grid{gap:16px}.route{gap:7px}.rate{gap:9px;padding:15px 12px}.price{font-size:21px}.dims{gap:9px}.presets{display:block}.presets h2{margin-bottom:12px}.control{padding:0 10px}.service strong{font-size:15px}.wrap{width:94%}
+}
+@media(max-width:830px){
+.wrap{width:min(92%,600px)}.grid{grid-template-columns:1fr}.intro{height:126px}.hero{width:38%;margin:0}h1{font-size:29px}.intro p{font-size:14px}.presets{padding-top:20px}#options{grid-template-columns:repeat(2,1fr)}.bar{height:62px}.tools{gap:12px}#helpBtn span{display:none}
+}
+@media(max-width:520px){
+.brand{font-size:18px;gap:7px}.brand span{width:31px;height:31px;border-radius:9px}.brand svg{width:22px;height:22px}.tag{font-size:10px;padding:7px 9px;gap:5px}.hero{width:122px;position:absolute;right:0;top:13px}.intro{position:relative;height:112px}.intro p{font-size:13px;margin-top:9px}h1{font-size:24px}.panel{padding:20px 16px;border-radius:16px}.heading{margin-bottom:16px}h2{font-size:17px}h2 svg{width:20px;height:20px}label{font-size:13px}.control{gap:6px;height:45px}.control span{font-size:12px}.control input{font-size:16px}#exchange{width:30px;height:30px}#exchange svg{width:17px}.route{gap:5px}hr{margin:18px 0}.dims{gap:8px;margin-bottom:20px}.rate{gap:9px;min-height:77px}.logo{width:46px;height:41px}.service strong{font-size:14px}.summary{font-size:13px}.price{font-size:20px}.price small{font-size:11px}.notice{font-size:12px}#options{gap:8px}.none{font-size:13px}
+}
+@media(max-width:385px){
+.hero{width:88px;top:20px}.tools{gap:6px}.route label{font-size:11px}.rate{padding:11px 8px}.logo{width:38px}.price{font-size:18px}.service strong{font-size:13px}.tag{font-size:9px}.summary{gap:5px}
+}

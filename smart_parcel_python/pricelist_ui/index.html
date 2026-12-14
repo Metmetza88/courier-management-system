@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Parcel · เปรียบเทียบค่าจัดส่ง</title>
+<link rel="icon" href="data:,">
+<style>/* styles */</style>
+</head>
+<body>
+<svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5V13"/></symbol>
+ <symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></symbol>
+ <symbol id="swap" viewBox="0 0 24 24"><path d="M3 8h17l-4-4M21 16H4l4 4"/></symbol>
+ <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h18m-6-6 6 6-6 6"/></symbol>
+ <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1-1.5 2M12 17h.01"/></symbol>
+ <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5zM8.5 12l2.4 2.5 4.8-5"/></symbol>
+ <symbol id="calc" viewBox="0 0 24 24"><rect x="4.5" y="2" width="15" height="20" rx="2"/><path d="M8.5 6.5h7M9 11h.1m3 0h.1m3 0h.1M9 14.5h.1m3 0h.1m3 0h.1M9 18h.1m3 0h.1m3 0h.1"/></symbol>
+ <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2"/></symbol>
+ <symbol id="tick" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+</svg>
+<header><div class="wrap bar">
+  <div class="brand"><span><svg><use href="#cube"/></svg></span>Smart Parcel</div>
+  <div class="tools"><span class="tag">SHIPPOP Sandbox</span>
+  <button id="helpBtn" type="button" aria-label="วิธีใช้งาน"><svg><use href="#help"/></svg><span>วิธีใช้งาน</span></button></div>
+</div></header>
+<main class="wrap">
+  <div class="intro">
+    <div><h1>เปรียบเทียบค่าจัดส่ง</h1><p>เช็กราคาส่งพัสดุในประเทศจาก 3 ขนส่ง</p></div>
+    <svg class="hero" aria-hidden="true" viewBox="0 0 395 124" fill="none">
+      <defs>
+        <linearGradient id="van" x2=".7" y2="1"><stop stop-color="#558aff"/><stop offset="1" stop-color="#224ae1"/></linearGradient>
+        <linearGradient id="carton" x2=".6" y2="1"><stop stop-color="#ffc36e"/><stop offset="1" stop-color="#f08b39"/></linearGradient>
+      </defs>
+      <path d="M15 83C59 107 130 99 129 68C128 44 88 46 92 66C102 102 181 20 243 32S338 106 378 72" stroke="#84a4f8" stroke-width="2" stroke-dasharray="5 6"/>
+      <circle cx="14" cy="82" r="5" fill="white" stroke="#638bf1" stroke-width="3"/>
+      <path d="M144 104V66l14-9 13 9v38m131 0V47h18V32h17v72m7 0V71l16-10 14 10v33" fill="#e4ecfe"/>
+      <path d="M97 105H390" stroke="#c8d6f7" stroke-width="2" stroke-linecap="round"/>
+      <ellipse cx="241" cy="106" rx="103" ry="5" fill="#204ba2" opacity=".10"/>
+      <g transform="translate(164,23)">
+        <path d="M3 53h-28M-4 63h-12M4 42h-15" stroke="#94aefa" stroke-width="3" stroke-linecap="round"/>
+        <rect x="12" y="52" width="144" height="24" rx="5" fill="#1a3275"/>
+        <path d="M104 20h28q5 0 9 5l16 23 5 5v15h-58z" fill="#2854e0"/>
+        <path d="M104 21h12v46h-12z" fill="#1c40be"/>
+        <path d="M121 27h12q2 0 4 3l12 17h-28z" fill="#c5e1ff"/>
+        <path d="M136 29l-14 18h10l8-11" fill="#f0f8ff" opacity=".8"/>
+        <rect x="119" y="52" width="8" height="3" rx="1" fill="#163691"/>
+        <rect x="154" y="55" width="8" height="6" rx="2" fill="#ffde88"/>
+        <rect x="1" y="1" width="108" height="65" rx="6" fill="url(#van)"/>
+        <path d="M2 60h106v6H2z" fill="#2045cc"/>
+        <path d="M4 67h159v6H4z" fill="#182958"/>
+        <g stroke="#fff" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round">
+         <path d="m59 16 15 8v16l-15 8-15-8V24zM44 24l15 8 15-8M59 32v15m-7-27 14 8v5M37 28h-9m10 7h-6"/>
+        </g>
+        <g fill="#152650" stroke="#f4f7ff" stroke-width="2"><circle cx="30" cy="72" r="13"/><circle cx="133" cy="72" r="13"/></g>
+        <g fill="#a7bef0"><circle cx="30" cy="72" r="6"/><circle cx="133" cy="72" r="6"/></g>
+      </g>
+      <path d="m122 78 22-6 20 7-22 7z" fill="#ffd394"/><path d="M122 78v22l20 7V86z" fill="url(#carton)"/><path d="m142 86 22-7v21l-22 7z" fill="#d57830"/><path d="m131 81 22-6 5 2-22 6v8l-5-2z" fill="#fff3c9"/>
+      <path d="M367 26c0 10-16 26-16 26s-16-16-16-26a16 16 0 0 1 32 0" fill="#ff7853"/><circle cx="351" cy="26" r="6" fill="#fff"/>
+    </svg>
+  </div>
+  <div class="grid">
+   <form id="calculator" class="panel">
+    <div class="heading"><h2><svg><use href="#pin"/></svg>เส้นทางจัดส่ง</h2><button class="link" type="button" id="reset">คืนค่าเริ่มต้น</button></div>
+    <div class="route">
+      <div><label for="origin">รหัสไปรษณีย์ต้นทาง</label><div class="control"><b class="dot"></b><input id="origin" required inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="10400"></div><select id="start" aria-label="พื้นที่ต้นทาง" required></select></div>
+      <button id="exchange" type="button" title="สลับต้นทางและปลายทาง" aria-label="สลับต้นทางและปลายทาง"><svg><use href="#swap"/></svg></button>
+      <div><label for="destination">รหัสไปรษณีย์ปลายทาง</label><div class="control"><b class="dot end"></b><input id="destination" required inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="10500"></div><select id="end" aria-label="พื้นที่ปลายทาง" required></select></div>
+    </div>
+    <hr>
+    <div class="heading"><h2><svg><use href="#cube"/></svg>รายละเอียดพัสดุ</h2></div>
+    <label for="weight">น้ำหนักพัสดุ</label>
+    <div class="control"><input type="number" id="weight" min=".001" max="50" step=".001" inputmode="decimal" required><span>กก.</span></div>
+    <div class="dims">
+      <div><label for="width">กว้าง</label><div class="control"><input id="width" type="number" min="1" max="200" step="1" required inputmode="numeric"><span>ซม.</span></div></div>
+      <div><label for="length">ยาว</label><div class="control"><input id="length" type="number" min="1" max="200" step="1" required inputmode="numeric"><span>ซม.</span></div></div>
+      <div><label for="height">สูง</label><div class="control"><input id="height" type="number" min="1" max="200" step="1" required inputmode="numeric"><span>ซม.</span></div></div>
+    </div>
+    <button type="submit" id="calculate"><svg><use href="#calc"/></svg><span>เปรียบเทียบราคา</span></button>
+   </form>
+   <section class="panel results" aria-labelledby="resultTitle" id="result" tabindex="-1">
+     <div class="heading"><h2 id="resultTitle">ผลเปรียบเทียบ</h2><span id="source"></span></div>
+     <div class="summary" id="summary"></div>
+     <div id="rates" aria-live="polite"></div>
+     <div class="notice"><svg><use href="#shield"/></svg><span id="note"></span></div>
+     <button class="link" id="copy"><svg><use href="#copy-icon"/></svg><span>คัดลอกผลเปรียบเทียบ</span></button>
+   </section>
+  </div>
+  <section class="presets">
+   <h2>ลองพัสดุตัวอย่าง</h2><div id="options"></div>
+  </section>
+</main>
+<dialog id="helpDialog"><div class="heading"><h2>วิธีเช็กราคาค่าส่ง</h2><button aria-label="ปิด" id="closeHelp">×</button></div>
+<p id="how"></p>
+<ol><li>กรอกรหัสไปรษณีย์ 5 หลัก แล้วเลือกพื้นที่ใต้รหัสทั้งสองฝั่ง</li><li>ระบุน้ำหนัก 0.001–50 กก. และขนาดแต่ละด้าน 1–200 ซม. เป็นจำนวนเต็ม</li><li>กดเปรียบเทียบราคา หรือเลือกพัสดุตัวอย่างเพื่อดูผลทันที</li></ol>
+<p>แสดงเฉพาะ J&amp;T Express, Flash Express และไปรษณีย์ไทย EMS ระบบนี้ไม่มีการจองพัสดุหรือเรียกรถเข้ารับ</p></dialog>
+<!-- license -->
+<script id="settings" type="application/json">/* config */</script>
+<script>/* application */</script>
+</body></html>

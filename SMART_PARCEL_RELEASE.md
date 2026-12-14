@@ -19,3 +19,10 @@ locally for presence only. Each parcel uses the same 1 kg route from 10400 to
 10500 with one courier code (JNTP, FLE or EMST). The check succeeds only when
 all three have a valid available rate. Logs contain availability or a fixed
 error category. No membership check, booking or confirmation is performed.
+
+## Local price comparison
+
+See the [Thai setup guide](smart_parcel_python/PRICE-WEB.md). Run
+`python3 smart_parcel_python/price_web.py` to serve the comparison on loopback.
+The server never uses a real customer address or exposes a booking endpoint.
+The offline preview uses only saved Sandbox quotes for exact parcel and route matches.
