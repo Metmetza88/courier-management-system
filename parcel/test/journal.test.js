@@ -50,3 +50,25 @@ test('fee snapshots round trip through a protected backup',async()=>{
   assert.equal(restored.system_bp,1500)
   assert.equal(systemFee(restored),systemFee(order))
 })
+
+import {waybill} from '../public/journal-store.js'
+test('manual carrier references use one normalized key and reject test markers',()=>{
+  const code='AB123456789CD'
+  assert.deepEqual(waybill('EMST',' ab 123456789 cd '),{tracking:code,ref:'EMST-'+code})
+  for(const invalid of ['DEMO1234567','SANDBOX000','TEST00001','123','A123,7890','A123456=','ABCDEFGHI',undefined])
+    assert.throws(()=>waybill('FLE',invalid))
+  assert.throws(()=>waybill('water',code))
+  const saved={...item,kind:'FLE',...waybill('FLE',code)}
+  assert.throws(()=>amounts({...saved,kind:'EMST'}))
+  assert.throws(()=>amounts({...saved,ref:'SHOP-123'}))
+  assert.throws(()=>amounts({...saved,tracking:code.toLowerCase()}))
+})
+
+test('manual tracking survives encrypted backup without including label or tender',async()=>{
+  const order={...item,kind:'FLE',...waybill('FLE','AB123456789CD'),system_bp:2500}
+  const password='example-test-passphrase'
+  const file=await backup([{...order,pdf:'private-document',tender:4500}],password)
+  assert.equal(await file.slice(0,5).text(),'EXPR3')
+  const [restored]=await readBackup(file,password)
+  assert.deepEqual(restored,{...order,day:dayAt(item.created)})
+})

@@ -1,11 +1,13 @@
 import {calculator,partnerPanel,parseRate} from './partners.js'
 import {showDay,showSlip} from './print.js'
+import {carrierLabel} from './carrier-label.js'
 import {satang} from './model.js'
-import {StorageIssue,kinds,parcels,systemFee,sumFees,dayAt,today,amounts,rollup,csv,branchStore,deviceStore,backup,readBackup} from './journal-store.js'
+import {StorageIssue,kinds,parcels,waybill,systemFee,sumFees,dayAt,today,amounts,rollup,csv,branchStore,deviceStore,backup,readBackup} from './journal-store.js'
 
 const mode=document.documentElement.dataset.mode
 if(!['device','branch'].includes(mode))throw Error('โหมดไม่ถูกต้อง')
 const local=mode==='device'
+let booked=local&&location.hash==='#parcel'
 if(!local){
   // Recheck the authenticated session on back/forward restoration.
   addEventListener('pageshow',event=>{if(event.persisted)location.reload()})
@@ -18,11 +20,13 @@ const logo=new URL('./chaylueklab-express.png',import.meta.url).href
 const moneyField=(id,title,value='0.00')=>`<label><span id="${id}-label">${title}</span><input name="${id}" inputmode="decimal" required placeholder="0.00" value="${value}" maxlength="10"></label>`
 root.innerHTML=`
 <header><div class="brand"><img src="${logo}" alt="Chaylueklab Express"></div>
-<a href="${local?'./index.html':'./smart_parcel.php'}">${local?'ไปหน้าเดโม':'กลับหน้า Sandbox'}</a></header>
+<a id="home" href="${local?'./index.html':'./smart_parcel.php'}">${local?'ไปหน้าเดโม':'กลับหน้า Sandbox'}</a></header>
 <section>
   <div class="heading"><h1>สมุดรายวัน</h1><span class="badge">${local?'เฉพาะเครื่องนี้':'ฐานสาขา · STAGING'}</span></div>
   <p class="notice">ใช้จดยอดที่ทำผ่านช่องทางอื่นแล้วเท่านั้น ไม่มีการชำระเงินหรือจองขนส่ง
   ${local?' ใช้เครื่องส่วนตัวเท่านั้น สำรองไฟล์ก่อนเปลี่ยนลิงก์ เปลี่ยนเครื่อง หรือล้างข้อมูล':''}</p>
+  ${local?`<a id="bookedLink" class="secondary" href="#parcel">เปิดใบปะหน้าและจดพัสดุที่จองแล้ว</a>
+  <article id="labelPanel" class="card" hidden></article>`:''}
   <div role="status" id="status">กำลังเปิดสมุด…</div>
   <div id="recovery" hidden>
     <p>ลองปิดแท็บสมุดร้านอื่นแล้วกดเปิดอีกครั้ง ถ้าใช้ iPhone ให้แตะรูปเข็มทิศเพื่อเปิดใน Safari</p>
@@ -48,9 +52,15 @@ root.innerHTML=`
         <h2>จดรายการวันนี้</h2>
         <div id="groups"><button type="button" data-group="bill" aria-pressed="true">บิลและเติมเงิน</button>
           <button type="button" data-group="parcel" aria-pressed="false">พัสดุ</button></div>
-        <label>บริการ<select name="kind" id="kind"></select></label>
-        <label>รหัสรายการภายในร้าน<input required name="ref" autocapitalize="characters" maxlength="32" placeholder="เช่น B-001" spellcheck="false"></label>
-        <p>ขึ้นต้นด้วย A–Z ห้ามใช้รหัสซ้ำ ไม่ต้องใส่เบอร์โทรหรือเลขบัญชี</p>
+        <label><span id="serviceTitle">บริการ</span><select name="kind" id="kind" required></select></label>
+        <div id="internalRef">
+          <label>รหัสรายการภายในร้าน<input required name="ref" autocapitalize="characters" maxlength="32" placeholder="เช่น B-001" spellcheck="false"></label>
+          <p>ขึ้นต้นด้วย A–Z ห้ามใช้รหัสซ้ำ ไม่ต้องใส่เบอร์โทรหรือเลขบัญชี</p>
+        </div>
+        ${local?`<div id="waybill" hidden>
+          <label>เลขพัสดุจากใบปะหน้า<input id="tracking" autocapitalize="characters" autocorrect="off" placeholder="กรอกหรือใช้เครื่องสแกนบาร์โค้ด" spellcheck="false"></label>
+          <p>ตรวจเลขให้ตรงกับใบก่อนจด บันทึกเลขและยอดในเครื่องส่วนตัวเท่านั้น</p>
+        </div>`:''}
         <div class="grid">
          ${moneyField('amount','ยอดบิล (บาท)','')}${moneyField('fee','ค่าบริการร้าน')}
          ${moneyField('cost','ต้นทุนบริการ')}${moneyField('discount','ส่วนลด')}
@@ -61,6 +71,10 @@ root.innerHTML=`
           <div class="line"><span>ค่าระบบ</span><b id="shareFee">—</b></div>
         </div>
         <div class="line"><span>ยอดรับรวม</span><b id="received">—</b></div>
+        ${local?`<div id="cash" hidden>
+          <label>เงินสดที่ลูกค้าให้ (ถ้ามี)<input id="tender" inputmode="decimal" placeholder="กรอกเพื่อคำนวณเงินทอน" maxlength="10"></label>
+          <div class="line" aria-live="polite"><span id="changeTitle">เงินทอน</span><b id="change">—</b></div>
+        </div>`:''}
         <div class="line"><span>กำไรรายการนี้</span><b id="net">—</b></div>
         <p id="problem" class="loss" role="alert"></p>
         <button class="primary" type="submit">ตรวจยอดก่อนจด</button>
@@ -98,6 +112,8 @@ root.innerHTML=`
 
 let store, rows=[], pending, locked=false, count=20, printOnly=false
 const entry=get('entry'), modal=get('review'), transfer=get('transfer')
+const resetLabel=local?carrierLabel(get('labelPanel')):null
+const brief=item=>item.tracking?'•••• '+item.tracking.slice(-4):item.ref
 const branch=()=>local?null:Number(get('office').value)
 const branchName=()=> local?'สมุดเครื่องนี้':get('office').selectedOptions[0].text
 function status(message,error=false){
@@ -154,7 +170,7 @@ function renderRows(){
     button.className='billEntry'
     const text=document.createElement('span'),detail=document.createElement('small'),price=document.createElement('b')
     text.textContent=kinds.get(item.kind)
-    detail.textContent=time(item.created)+' · '+item.ref
+    detail.textContent=time(item.created)+' · '+brief(item)
     price.textContent=item.voided?'ยกเลิกแล้ว':money(amounts(item).total)
     text.append(detail)
     button.append(text,price)
@@ -194,6 +210,7 @@ async function refresh(note=''){
 }
 function group(parcel){
   get('kind').replaceChildren()
+  if(booked)get('kind').add(new Option('เลือกขนส่งตามใบปะหน้า',''))
   for(const [id,name] of kinds)if(parcels.includes(id)===parcel)get('kind').add(new Option(name,id))
   get('shareFields').hidden=!parcel
   get('amount-label').textContent=parcel?'ราคาขายค่าส่ง':'ยอดบิล (บาท)'
@@ -202,22 +219,36 @@ function group(parcel){
   for(const name of ['amount','cost','fee','discount'])entry.elements[name].value=name==='amount'?'':'0.00'
   preview()
 }
-function draft(){
+function draft(estimate=false){
   const item=Object.fromEntries(new FormData(entry))
-  item.ref=item.ref.trim().toUpperCase()
+  if(estimate)item.ref='PREVIEW'
+  else if(booked)Object.assign(item,waybill(item.kind,get('tracking').value))
+  else item.ref=item.ref.trim().toUpperCase()
   for(const key of ['amount','cost','fee','discount'])item[key]=satang(item[key])
   item.system_bp=parcels.includes(item.kind)?parseRate(get('shareRate').value):0
   return item
 }
 function preview(){
+  if(booked){
+    get('changeTitle').textContent='เงินทอน'
+    get('change').textContent='—'
+  }
   try{
-    const item=draft()
-    const calc=amounts({...item,ref:'PREVIEW'})
+    const item=draft(true)
+    const calc=amounts(item)
     get('received').textContent=money(calc.total)
-    const fee=systemFee({...item,ref:'PREVIEW'})
+    const fee=systemFee(item)
     get('shareFee').textContent=money(fee)
     get('net').textContent=money(calc.profit-fee)
     get('net').className=calc.profit<0?'loss':'gain'
+    if(booked&&get('tender').value){
+      try{
+        const diff=satang(get('tender').value)-calc.total
+        get('changeTitle').textContent=diff<0?'ขาดอีก':'เงินทอน'
+        get('change').textContent=money(Math.abs(diff))
+        get('change').className=diff<0?'loss':'gain'
+      }catch{get('change').textContent='ตรวจยอดเงินสด'}
+    }
   }catch{get('shareFee').textContent=get('received').textContent=get('net').textContent='—'}
   get('problem').textContent=''
 }
@@ -226,7 +257,8 @@ function review(item,adding){
   const canVoid=!item.voided&&(local||item.can_void===1)
   container.replaceChildren()
   get('reviewTitle').textContent=adding?'ตรวจยอดก่อนจด':'รายละเอียดในสมุด'
-  row(container,branchName(),item.ref)
+  if(item.tracking)row(container,'เลขพัสดุที่ร้านกรอก',item.tracking)
+  else row(container,branchName(),item.ref)
   row(container,kinds.get(item.kind),money(item.amount))
   row(container,'ค่าบริการ',money(item.fee))
   row(container,'ส่วนลด',money(item.discount))
@@ -238,7 +270,7 @@ function review(item,adding){
   pending={item,adding,branchId:branch()}
   get('slip').hidden=adding||!!item.voided
   get('commit').hidden=!adding&&!canVoid
-  get('commit').textContent=adding?'ยืนยันจดลงสมุด':'ยกเลิกรายการในสมุด'
+  get('commit').textContent=adding?(item.tracking?'เลขตรงกับใบแล้ว · จดลงสมุด':'ยืนยันจดลงสมุด'):'ยกเลิกรายการในสมุด'
   modal.showModal()
 }
 const source=()=>local?'จดในเครื่อง':'STAGING · ทดลองเท่านั้น'
@@ -265,6 +297,8 @@ entry.onsubmit=e=>{
   e.preventDefault()
   try{
     const item=draft()
+    if(booked&&get('tender').value&&satang(get('tender').value)<amounts(item).total)
+      throw Error('เงินสดไม่ครบยอด โปรดตรวจสอบก่อนจด')
     if(printOnly)printEntry(item,'ตรวจยอด · ไม่ได้บันทึก')
     else review(item,true)
   }catch(error){get('problem').textContent=error.message}
@@ -274,13 +308,17 @@ get('groups').onclick=e=>{if(e.target.dataset.group)group(e.target.dataset.group
 get('commit').onclick=()=>{
   if(printOnly||!pending||!modal.open)return
   const {item,adding,branchId}=pending
-  if(!adding&&!confirm('ยกเลิก '+item.ref+' ในสมุดเท่านั้น โดยไม่คืนเงินหรือยกเลิกกับผู้ให้บริการ?'))return
+  if(!adding&&!confirm('ยกเลิก '+brief(item)+' ในสมุดเท่านั้น โดยไม่คืนเงินหรือยกเลิกกับผู้ให้บริการ?'))return
   pending=null
   modal.close()
   run(async()=>{
     if(branchId!==branch())throw Error('สาขาเปลี่ยน โปรดตรวจสอบอีกครั้ง')
     if(adding){
       await store.add(item,branchId)
+      if(booked){
+        resetLabel()
+        get('tracking').value=get('tender').value=get('kind').value=''
+      }
       get('day').value=today()
       entry.elements.ref.value=''
       entry.elements.amount.value=''
@@ -289,13 +327,13 @@ get('commit').onclick=()=>{
       entry.elements.fee.value='0.00'
       preview()
     }else await store.void(item.ref,branchId)
-    await refresh((adding?'จดลงสมุดแล้ว · ':'ยกเลิกในสมุดแล้ว · ')+item.ref)
+    await refresh((adding?'จดลงสมุดแล้ว · ':'ยกเลิกในสมุดแล้ว · ')+brief(item))
     if(adding){
       const saved=rows.find(r=>r.ref===item.ref)
       if(saved&&!saved.voided){
         const quick=document.createElement('button')
         quick.id='quickPrint'
-        quick.textContent='พิมพ์สรุปรายการ'
+        quick.textContent=saved.tracking?'พิมพ์ใบตรวจยอดให้ลูกค้า':'พิมพ์สรุปรายการ'
         quick.className='secondary'
         quick.onclick=()=>printEntry(saved)
         get('status').append(quick)
@@ -311,7 +349,10 @@ function download(blob,name){
   link.click()
   setTimeout(()=>URL.revokeObjectURL(link.href),60000)
 }
-get('export').onclick=()=>download(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}),'express-'+(branch()??'device')+'-'+get('day').value+'.csv')
+get('export').onclick=()=>{
+  if(rows.some(row=>row.tracking)&&!confirm('ไฟล์ CSV มีเลขพัสดุเต็มและไม่ได้เข้ารหัส เก็บในเครื่องส่วนตัวเท่านั้น ต้องการดาวน์โหลดหรือไม่?'))return
+  download(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}),'express-'+(branch()??'device')+'-'+get('day').value+'.csv')
+}
 get('reload').onclick=get('day').onchange=()=>run(()=>refresh())
 if(!local)get('office').onchange=()=>run(async()=>{
   entry.reset()
@@ -350,12 +391,36 @@ if(local){
   if('serviceWorker' in navigator && isSecureContext)navigator.serviceWorker.register('./sw.js').catch(()=>{})
 }
 get('day').value=get('day').max=today()
-group(false)
+function setDesk(){
+  if(local){
+    root.classList.toggle('booked',booked)
+    get('home').textContent=booked?'สมุดรายวัน':'ไปหน้าเดโม'
+    get('home').href=booked?'#book':'./index.html'
+    root.querySelector('h1').textContent=booked?'พัสดุที่จองแล้ว':'สมุดรายวัน'
+    get('bookedLink').hidden=get('groups').hidden=get('internalRef').hidden=entry.elements.ref.disabled=booked
+    get('waybill').hidden=get('cash').hidden=get('labelPanel').hidden=!booked
+    get('tracking').required=booked
+    get('tracking').value=get('tender').value=''
+    get('serviceTitle').textContent=booked?'ขนส่ง':'บริการ'
+    get('search').placeholder=booked?'ค้นหาเลขพัสดุหรือบริการ':'ค้นหารายการ'
+    resetLabel()
+  }
+  group(booked)
+  paperMode(printOnly)
+}
+setDesk()
 function paperMode(active){
   printOnly=active
   get('desk').classList.toggle('paperOnly',active)
   get('paperOnly').hidden=active
-  entry.querySelector('h2').textContent=active?'สรุปยอด · ไม่บันทึกลงสมุด':'จดรายการวันนี้'
+  const heading=entry.querySelector('h2')
+  heading.textContent=active?'สรุปยอด · ไม่บันทึกลงสมุด':booked?'จดเลขพัสดุและยอดขาย':'จดรายการวันนี้'
+  if(booked){
+    const step=document.createElement('span')
+    step.className='stepNumber'
+    step.textContent='2'
+    heading.prepend(step)
+  }
   entry.querySelector('button.primary').textContent=active?'ดูตัวอย่างก่อนพิมพ์':'ตรวจยอดก่อนจด'
 }
 
@@ -371,6 +436,21 @@ async function start(){
   get('desk').hidden=false
 }
 if(local){
+  get('tracking').onkeydown=event=>{
+    if(event.key==='Enter'){
+      event.preventDefault()
+      entry.elements.amount.focus()
+    }
+  }
+  addEventListener('hashchange',()=>{
+    const next=location.hash==='#parcel'
+    if(booked===next)return
+    modal.close()
+    pending=null
+    booked=next
+    setDesk()
+    window.scrollTo(0,0)
+  })
   get('retry').onclick=()=>run(start)
   get('paperOnly').onclick=()=>{
     paperMode(true)

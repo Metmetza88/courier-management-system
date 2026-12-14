@@ -49,7 +49,7 @@ function render(){
   <div class="profile"><span class="badge">DEMO</span><div class="avatar">${esc(state.user.username[0])}</div><div class="who">${esc(state.user.username)}<small>${role}</small></div></div></header>
   <section><div class="heading"><div><h1>${page==='pos'?'รับพัสดุหน้าร้าน':current[1]}${page==='pos'?' <span>POS</span>':''}</h1><p>ข้อมูลจำลอง • ${page==='pos'?'ไม่ส่งพัสดุจริง':'ไม่ตัดเงินจริง'} • โหลดใหม่เพื่อล้างรายการ</p></div>
   <div class="credit">${icon('wallet')} เครดิตทดลอง <b>${money(state.balance)}</b></div></div>
-  <a class="journalLink" href="./journal.html" target="_blank" rel="noopener">${icon('bill')} เปิดสมุดร้าน <small>บันทึกแยกในเครื่องนี้</small> ${icon('arrow')}</a>
+  <a class="journalLink" href="./journal.html${page==='pos'?'#parcel':''}" target="_blank" rel="noopener">${icon('bill')} ${page==='pos'?'พัสดุที่จองแล้ว':'เปิดสมุดร้าน'} <small>${page==='pos'?'พิมพ์ใบจากขนส่ง · จดยอด':'บันทึกแยกในเครื่องนี้'}</small> ${icon('arrow')}</a>
   <div id="content"></div></section></main>`
   $('#content').innerHTML=({pos,bill:bills,box:orders,wallet,report,shop:settings})[page]()
   if(page==='pos') summary()

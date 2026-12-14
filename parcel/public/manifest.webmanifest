@@ -20,6 +20,10 @@
   ],
   "shortcuts": [
     {
+      "name": "พัสดุที่จองแล้ว",
+      "url": "./journal.html#parcel"
+    },
+    {
       "name": "สมุดรายวันเครื่องนี้",
       "url": "./journal.html"
     }

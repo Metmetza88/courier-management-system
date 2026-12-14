@@ -6,6 +6,17 @@ export const kinds=new Map([...services.map(s=>[s.id,s.name]),...parcels.map(c=>
 export const dayAt = instant => new Date(Date.parse(instant)+7*3600000).toISOString().slice(0,10)
 export const today = ()=>dayAt(new Date().toISOString())
 
+// The carrier printed this number, the operator enters it. Format only, no provider verification.
+export function waybill(kind,value){
+  if(!parcels.includes(kind))throw Error('เลือกขนส่งตามใบปะหน้า')
+  const raw=typeof value==='string'?value.replace(/\s/g,''):''
+  if(!/^[A-Za-z0-9]{8,26}$/.test(raw)||!/[0-9]/.test(raw)||/demo|sandbox|test|sample/i.test(raw))
+    throw Error('ตรวจเลขจากใบจริง ใช้อักษรอังกฤษและตัวเลข 8–26 ตัว ห้ามใช้เลขทดสอบ')
+  const tracking=raw.toUpperCase()
+  // Reuse the unique journal key so a second tab cannot add the same label twice.
+  return {tracking,ref:kind+'-'+tracking}
+}
+
 export function share(amount,bp){
   if(!Number.isSafeInteger(amount)||!Number.isSafeInteger(bp)||bp<0||bp>10000)
     throw Error('อัตราต้องอยู่ระหว่าง 0 ถึง 100%')
@@ -19,6 +30,10 @@ export function systemFee(entry){
 export const sumFees=rows=>rows.reduce((sum,row)=>sum+(row.voided?0:systemFee(row)),0)
 export function amounts(entry){
   const {ref,kind,amount,fee,cost,discount}=entry
+  if(entry.tracking!==undefined){
+    const expected=waybill(kind,entry.tracking)
+    if(ref!==expected.ref||entry.tracking!==expected.tracking)throw Error('เลขพัสดุไม่ตรงกับรหัสรายการ')
+  }
   if(typeof ref!=='string' || !/^[A-Z][A-Z0-9_-]{2,31}$/.test(ref))
     throw Error('รหัสร้านต้องขึ้นต้นด้วย A–Z ใช้ตัวอักษรอังกฤษ ตัวเลข - หรือ _ รวม 3–32 ตัว')
   if(!kinds.has(kind) || ![amount,fee,cost,discount].every(n=>Number.isSafeInteger(n)&&n>=0&&n<1e9) || amount===0)
@@ -190,7 +205,7 @@ export async function deviceStore(){
           for(const row of clean){
             const existing=current.get(row.ref)
             if(existing){
-              if(Object.keys(row).some(k=>(k==='system_bp'?(existing[k]??0):existing[k])!==row[k]))
+              if(existing.tracking!==row.tracking || Object.keys(row).some(k=>(k==='system_bp'?(existing[k]??0):existing[k])!==row[k]))
                 return abort('รหัส '+row.ref+' มีข้อมูลต่างกัน ยกเลิกการนำเข้าทั้งไฟล์')
             }else{
               db.add(row)
@@ -208,11 +223,12 @@ function validateFile(rows){
   if(!Array.isArray(rows)||rows.length>50000)throw Error('ไฟล์ต้องมีไม่เกิน 50,000 รายการ')
   const refs=new Set()
   const validTime=value=>typeof value==='string' && /^\d{4}-/.test(value) && new Date(value).toISOString()===value
-  return rows.map(({ref,kind,amount,fee,cost,discount,created,voided,system_bp=0})=>{
+  return rows.map(({ref,kind,amount,fee,cost,discount,created,voided,system_bp=0,tracking})=>{
     if(refs.has(ref)||!validTime(created)||(voided!==null&&(!validTime(voided)||voided<created)))
       throw Error('ข้อมูลสำรองไม่ถูกต้อง')
     refs.add(ref)
     const row={ref,kind,amount,fee,cost,discount,created,voided,system_bp,day:dayAt(created)}
+    if(tracking!==undefined)row.tracking=tracking
     systemFee(row)
     return row
   })
@@ -224,13 +240,13 @@ async function key(password,salt){
   return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},material,
     {name:'AES-GCM',length:256},false,['encrypt','decrypt'])
 }
-const headers=['EXPR1','EXPR2'].map(bytes)
+const headers=['EXPR1','EXPR2','EXPR3'].map(bytes)
 export async function backup(rows,password){
   const salt=crypto.getRandomValues(new Uint8Array(16)), iv=crypto.getRandomValues(new Uint8Array(12))
   const plain=bytes(JSON.stringify(validateFile(rows)))
   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(password,salt),plain)
-  // Older clients must not silently drop fee snapshots from a new backup.
-  const header=headers[rows.some(row=>row.system_bp)?1:0]
+  // Older clients must not silently drop tracking or fee snapshots.
+  const header=headers[rows.some(row=>row.tracking)?2:rows.some(row=>row.system_bp)?1:0]
   return new Blob([header,salt,iv,cipher],{type:'application/octet-stream'})
 }
 export async function readBackup(file,password){

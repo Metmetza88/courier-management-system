@@ -63,11 +63,12 @@ function preview(doc,daily=false){
   Promise.all([document.fonts.ready,doc.querySelector('img').decode().catch(()=>{})]).then(()=>{submit.disabled=false})
 }
 
-// No phone numbers, cost, profit, synthetic tracking or identifiers from an external customer.
-export function showSlip({name,branch,mode,ref,created,amount,fee,discount,total,parcel,weight}){
+// Manual tracking is an operator transcription, never a generated barcode.
+export function showSlip({name,branch,mode,ref,tracking,created,amount,fee,discount,total,parcel,weight}){
   const doc=sheet('สรุปรายการหน้าร้าน',branch,mode)
   if(created)doc.append(line('วันที่',dateTime(created)))
-  if(ref)doc.append(line('รหัสร้าน',ref))
+  if(tracking)doc.append(line('เลขพัสดุที่ร้านกรอก',tracking))
+  else if(ref)doc.append(line('รหัสร้าน',ref))
   doc.append(element('b',name,'paperService'))
   if(weight)doc.append(line('น้ำหนัก',weight+' กรัม'))
   doc.append(line(parcel?'ค่าส่ง':'ยอดบิล',baht(amount)),line('ค่าบริการ',baht(fee)),
