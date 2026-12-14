@@ -22,7 +22,8 @@ assert len([s for s in statements if s.startswith("CREATE TABLE")]) == 9
 assert all("INSERT INTO" not in s for s in statements)
 (root / "schema.sql").write_text("\n".join(statements) + "\n" +
     (src / "Database/shippop_sandbox.sql").read_text() +
-    (src / "Database/counter_journal.sql").read_text() + """
+    (src / "Database/counter_journal.sql").read_text() +
+    (src / "Database/counter_partners.sql").read_text() + """
 INSERT INTO branch VALUES(101,'North',0),(202,'South',0),(303,'Inactive',1);
 INSERT INTO employee (emp_id,name,email,phone,nic,address,gender,password,is_deleted,branch_id)
 VALUES (101,'A','north@test.invalid','','','',1,'test-login',0,101),

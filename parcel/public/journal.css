@@ -49,3 +49,10 @@
 .printHelp .quiet{flex:none;background:#fff;border:1px solid #cddbec;color:#104799}
 #quickPrint,#dailyPrint,#slip{margin-top:10px}
 #review:has(#slip:not([hidden])) #commit{background:transparent;font-size:.92rem;color:#ae1a2d;box-shadow:none;margin:4px 0}
+#partner summary{font-weight:650;color:#0d49ac;cursor:pointer}
+#partner[open] summary{margin-bottom:12px}
+#partner label,#partner .grid,#partner h2,#shareFields{margin-top:12px}
+#partner .verified{display:flex;align-items:center;gap:8px}
+#partner .verified input{width:20px;min-height:20px;margin:0}
+#shareFields{background:#f1f6fe;padding:12px 14px;border-radius:12px}
+#shareFields .line{padding-bottom:0}

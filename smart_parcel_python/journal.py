@@ -4,6 +4,7 @@ import os
 import re
 
 import pymysql
+import partners
 from shippop import SandboxError
 
 
@@ -25,7 +26,7 @@ def branches(db, scope):
     enabled()
     db.execute("""SELECT branch_id,branch_name FROM branch WHERE is_deleted=0
                   AND (%s IS NULL OR branch_id=%s) ORDER BY branch_id""", (scope, scope))
-    return {"branches": db.fetchall()}
+    return {"branches": db.fetchall(), "partners": partners.enabled()}
 
 
 def reference(value):
@@ -55,8 +56,10 @@ def day_page(db, employee, admin, branch, body):
     except (KeyError, ValueError, OverflowError, TypeError):
         raise SandboxError("invalid_input") from None
     after = reference(body["after"]) if "after" in body else ""
+    share_column = """COALESCE((SELECT s.system_bp FROM counter_parcel_shares s
+                        WHERE s.branch_id=counter_journal.branch_id AND s.ref=counter_journal.ref),0)""" if partners.enabled() else "0"
     db.execute(
-        """SELECT ref,kind,amount,fee,cost,discount,
+        f"""SELECT {share_column} AS system_bp,ref,kind,amount,fee,cost,discount,
          DATE_FORMAT(entered_at,'%%Y-%%m-%%dT%%H:%%i:%%s+07:00') created,
          DATE_FORMAT(void_at,'%%Y-%%m-%%dT%%H:%%i:%%s+07:00') voided,
          (employee_id=%s OR %s) can_void FROM counter_journal
@@ -65,6 +68,9 @@ def day_page(db, employee, admin, branch, body):
         (employee, admin, branch, day, end, after, LIMIT + 1),
     )
     rows = db.fetchall()
+    # MariaDB may return the COALESCE expression as Decimal. Keep the JSON contract numeric.
+    for row in rows:
+        row["system_bp"] = int(row["system_bp"])
     return {"items": rows[:LIMIT], "more": len(rows) > LIMIT}
 
 
@@ -73,6 +79,19 @@ def dispatch(db, employee, admin, branch, body):
     action = body["action"]
     if action == "journal_day":
         return day_page(db, employee, admin, branch, body)
+    if action in ("journal_partner", "journal_event"):
+        return partners.dispatch(db, employee, admin, branch, body, reference)
+    if partners.enabled():
+        with partners.locked(db, branch):
+            result = write(db, employee, admin, branch, body)
+            if action == "journal_add" and body["item"]["kind"] in CARRIERS:
+                partners.snapshot(db, branch, body["item"], body.get("accepted_bp", 0))
+            return result
+    return write(db, employee, admin, branch, body)
+
+
+def write(db, employee, admin, branch, body):
+    action = body["action"]
     if action == "journal_add":
         values = validate(body.get("item"))
         try:

@@ -60,5 +60,6 @@ jobs:
           python3 tests/branch_browser.py
           python3 tests/mobile_demo.py
           python3 tests/journal_browser.py
+          python3 tests/partner_browser.py
           python3 tests/journal_mobile.py
           python3 tests/counter_print.py

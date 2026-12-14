@@ -221,7 +221,7 @@ def dispatch(db, employee_id, email, body):
         "SELECT branch_id FROM branch WHERE branch_id=%s AND is_deleted=0", (branch,)
     )
     require(db.fetchone(), "forbidden")
-    if action in ("journal_day", "journal_add", "journal_void"):
+    if action in ("journal_day", "journal_add", "journal_void", "journal_partner", "journal_event"):
         import journal
         return journal.dispatch(db, employee_id, scope is None, branch, body)
     require(os.getenv("SHIPPOP_ENABLE_READONLY") == "1", "reads_disabled")

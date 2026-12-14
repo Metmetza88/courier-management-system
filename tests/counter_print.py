@@ -45,6 +45,24 @@ def check_print(browser, url):
     page.locator("#dailyPrint").tap()
     text = paper(page,210,297)
     assert "30.25" in text and "40.00" in text and "Flash Express" in text
+    page.locator("#printPreview .quiet").tap()
+    page.locator("#partner summary").tap()
+    expect(page.locator("#partner b")).to_contain_text("490.00")
+    page.locator("#shareRate").fill("15")
+    page.locator("[name=ref]").fill("SHOP-002")
+    page.locator("[name=amount]").fill("65")
+    page.locator("[name=cost]").fill("45")
+    expect(page.locator("#net")).to_contain_text("17.00")
+    page.locator("#entry button.primary").tap()
+    page.locator("#commit").tap()
+    expect(page.locator("#profit")).to_contain_text("47.25")
+    page.locator("#quickPrint").tap()
+    text=paper(page,80,125)
+    assert "65.00" in text and "17.00" not in text and "3.00" not in text
+    page.locator("#printPreview .quiet").tap()
+    page.locator("#dailyPrint").tap()
+    text=paper(page,210,297)
+    assert "47.25" in text and "3.00" in text
     assert not errors, errors
     page.close()
     print("PASS sample, saved slip, reprint, cost privacy, 58/80 mm and A4 reports")

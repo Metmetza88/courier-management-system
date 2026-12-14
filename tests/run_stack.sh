@@ -2,7 +2,7 @@
 # A disposable fixture only. Require an empty test database and bind locally by default.
 set -eu
 : "${PARCEL_DB_HOST:?}" "${PARCEL_DB_PASSWORD:?}" "${PARCEL_DB_USER:?}"
-export PARCEL_DB_NAME=sandboxtest PARCEL_ENABLE_JOURNAL=1
+export PARCEL_DB_NAME=sandboxtest PARCEL_ENABLE_JOURNAL=1 PARCEL_ENABLE_PARTNERS=1
 unset PARCEL_DB_SOCKET
 root=$(python3 tests/stack_fixture.py)
 cd "$root"

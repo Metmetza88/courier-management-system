@@ -29,3 +29,24 @@ test('modified encrypted backup fails authentication',async()=>{
   damaged[damaged.length-1]^=1
   await assert.rejects(readBackup(new Blob([damaged]),password),/ไม่มีการนำเข้า/)
 })
+
+import {share,systemFee,sumFees} from '../public/journal-store.js'
+test('per-item fee on positive parcel margin only, including rounding',()=>{
+  const order={...item,kind:'FLE',amount:6500,fee:0,discount:0,cost:4500,system_bp:1500}
+  assert.equal(systemFee(order),300)
+  assert.equal(systemFee({...order,cost:7500}),0)
+  assert.equal(share(5,1000),1)
+  assert.equal(share(490000,1000),49000)
+  assert.throws(()=>systemFee({...item,system_bp:1500}))
+  assert.throws(()=>systemFee({...order,system_bp:10001}))
+  assert.equal(sumFees([order,{...order,voided:order.created},item]),300)
+  assert.match(csv([order]),/15.00,3.00,17.00/)
+})
+test('fee snapshots round trip through a protected backup',async()=>{
+  const order={...item,kind:'EMST',system_bp:1500}
+  const password='example-test-passphrase'
+  const file=await backup([order],password)
+  const [restored]=await readBackup(file,password)
+  assert.equal(restored.system_bp,1500)
+  assert.equal(systemFee(restored),systemFee(order))
+})

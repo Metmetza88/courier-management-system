@@ -6,6 +6,17 @@ export const kinds=new Map([...services.map(s=>[s.id,s.name]),...parcels.map(c=>
 export const dayAt = instant => new Date(Date.parse(instant)+7*3600000).toISOString().slice(0,10)
 export const today = ()=>dayAt(new Date().toISOString())
 
+export function share(amount,bp){
+  if(!Number.isSafeInteger(amount)||!Number.isSafeInteger(bp)||bp<0||bp>10000)
+    throw Error('อัตราต้องอยู่ระหว่าง 0 ถึง 100%')
+  return Math.floor((Math.max(amount,0)*bp+5000)/10000)
+}
+export function systemFee(entry){
+  const bp=entry.system_bp??0
+  if(!parcels.includes(entry.kind)&&bp!==0)throw Error('คิดค่าระบบกับพัสดุเท่านั้น')
+  return share(amounts(entry).profit,bp)
+}
+export const sumFees=rows=>rows.reduce((sum,row)=>sum+(row.voided?0:systemFee(row)),0)
 export function amounts(entry){
   const {ref,kind,amount,fee,cost,discount}=entry
   if(typeof ref!=='string' || !/^[A-Z][A-Z0-9_-]{2,31}$/.test(ref))
@@ -29,13 +40,15 @@ export function rollup(rows){
   return totals
 }
 export function csv(rows){
-  const lines=[['วันที่เวลาไทย','รหัสร้าน','บริการ','ยอดบิลหรือราคาขาย','ค่าบริการ','ต้นทุน','ส่วนลด','ยอดรับแทน','ยอดรับรวม','รายได้ร้าน','กำไร','สถานะ']]
+  const lines=[['วันที่เวลาไทย','รหัสร้าน','บริการ','ยอดบิลหรือราคาขาย','ค่าบริการ','ต้นทุน','ส่วนลด','ยอดรับแทน','ยอดรับรวม','รายได้ร้าน','กำไรขั้นต้น','สถานะ','อัตราค่าระบบ (%)','ค่าระบบ','กำไรหลังค่าระบบ']]
   const thTime=instant=>new Date(Date.parse(instant)+7*3600000).toISOString().slice(0,19).replace('T',' ')
   for(const entry of rows){
     const {ref,kind,amount,fee,cost,discount,voided}=entry
     const {principal,total,revenue,profit}=amounts(entry)
     const values=[amount,fee,cost,discount,principal,total,revenue,profit]
-    lines.push([thTime(entry.created),ref,kinds.get(kind),...values.map(n=>((voided?0:n)/100).toFixed(2)),voided?'ยกเลิก '+thTime(voided):'บันทึกด้วยมือ'])
+    lines.push([thTime(entry.created),ref,kinds.get(kind),...values.map(n=>((voided?0:n)/100).toFixed(2)),voided?'ยกเลิก '+thTime(voided):'บันทึกด้วยมือ',
+      ((entry.system_bp??0)/100).toFixed(2),((voided?0:systemFee(entry))/100).toFixed(2),
+      ((voided?0:profit-systemFee(entry))/100).toFixed(2)])
   }
   return '\uFEFF'+lines.map(line=>line.join(',')).join('\r\n')
 }
@@ -69,7 +82,7 @@ export async function deviceStore(){
   return {
     get,
     add(item){
-      amounts(item)
+      systemFee(item)
       const created=new Date().toISOString()
       return run('readwrite',db=>db.add({...item,created,day:dayAt(created),voided:null}))
     },
@@ -92,7 +105,7 @@ export async function deviceStore(){
           for(const row of clean){
             const existing=current.get(row.ref)
             if(existing){
-              if(Object.keys(row).some(k=>existing[k]!==row[k]))
+              if(Object.keys(row).some(k=>(k==='system_bp'?(existing[k]??0):existing[k])!==row[k]))
                 return abort('รหัส '+row.ref+' มีข้อมูลต่างกัน ยกเลิกการนำเข้าทั้งไฟล์')
             }else{
               db.add(row)
@@ -110,12 +123,12 @@ function validateFile(rows){
   if(!Array.isArray(rows)||rows.length>50000)throw Error('ไฟล์ต้องมีไม่เกิน 50,000 รายการ')
   const refs=new Set()
   const validTime=value=>typeof value==='string' && /^\d{4}-/.test(value) && new Date(value).toISOString()===value
-  return rows.map(({ref,kind,amount,fee,cost,discount,created,voided})=>{
+  return rows.map(({ref,kind,amount,fee,cost,discount,created,voided,system_bp=0})=>{
     if(refs.has(ref)||!validTime(created)||(voided!==null&&(!validTime(voided)||voided<created)))
       throw Error('ข้อมูลสำรองไม่ถูกต้อง')
     refs.add(ref)
-    const row={ref,kind,amount,fee,cost,discount,created,voided,day:dayAt(created)}
-    amounts(row)
+    const row={ref,kind,amount,fee,cost,discount,created,voided,system_bp,day:dayAt(created)}
+    systemFee(row)
     return row
   })
 }
@@ -126,18 +139,20 @@ async function key(password,salt){
   return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},material,
     {name:'AES-GCM',length:256},false,['encrypt','decrypt'])
 }
-const header=bytes('EXPR1')
+const headers=['EXPR1','EXPR2'].map(bytes)
 export async function backup(rows,password){
   const salt=crypto.getRandomValues(new Uint8Array(16)), iv=crypto.getRandomValues(new Uint8Array(12))
   const plain=bytes(JSON.stringify(validateFile(rows)))
   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},await key(password,salt),plain)
+  // Older clients must not silently drop fee snapshots from a new backup.
+  const header=headers[rows.some(row=>row.system_bp)?1:0]
   return new Blob([header,salt,iv,cipher],{type:'application/octet-stream'})
 }
 export async function readBackup(file,password){
   if(!file||file.size>16*1024*1024||file.size<50)throw Error('เลือกไฟล์สำรอง .express ขนาดไม่เกิน 16 MB')
   try{
     const data=new Uint8Array(await file.arrayBuffer())
-    if(!header.every((b,i)=>b===data[i]))throw Error()
+    if(!headers.some(header=>header.every((b,i)=>b===data[i])))throw Error()
     const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(21,33)},
       await key(password,data.slice(5,21)),data.slice(33))
     return validateFile(JSON.parse(new TextDecoder().decode(plain)))
@@ -145,7 +160,11 @@ export async function readBackup(file,password){
 }
 
 export async function branchStore(token){
-  const errors={duplicate:conflict,journal_disabled:'ยังไม่ได้เปิดสมุดรายวันบนเซิร์ฟเวอร์',forbidden:'ไม่มีสิทธิ์หรือเซสชันหมดอายุ โปรดเข้าสู่ระบบอีกครั้ง',invalid_input:'ข้อมูลไม่ครบหรือไม่ถูกต้อง'}
+  const errors={duplicate:conflict,
+    rate_changed:'อัตราค่าระบบเปลี่ยน โปรดโหลดใหม่และตรวจยอดก่อนบันทึก',
+    already_active:'สาขานี้มีแพ็กเกจแล้ว',inactive_referrer:'ผู้แนะนำต้องเป็นสาขาที่เปิดแพ็กเกจแล้ว',
+    unchanged:'อัตราเท่าเดิม',not_active:'ยังไม่มีแพ็กเกจ',over_balance:'ยอดไม่ถูกต้องหรือเกินยอดคงค้าง กรุณาโหลดใหม่',
+    journal_disabled:'ยังไม่ได้เปิดสมุดรายวันบนเซิร์ฟเวอร์',forbidden:'ไม่มีสิทธิ์หรือเซสชันหมดอายุ โปรดเข้าสู่ระบบอีกครั้ง',invalid_input:'ข้อมูลไม่ครบหรือไม่ถูกต้อง'}
   async function send(action,body={}){
     let reply
     try{
@@ -157,10 +176,12 @@ export async function branchStore(token){
     if(!reply?.ok)throw Error(errors[reply?.error]||'ติดต่อสมุดสาขาไม่ได้ ตรวจประวัติก่อนบันทึกซ้ำ')
     return reply.data
   }
-  const {branches}=await send('branches')
+  const {branches,partners}=await send('branches')
   if(!branches.length)throw Error('ไม่พบสาขาที่มีสิทธิ์')
   return {
     branches,
+    partner:partners?branch_id=>send('partner',{branch_id}):null,
+    event:(event,branch_id)=>send('event',{event,branch_id}),
     async get(day,branch_id){
       const rows=[]
       let after
@@ -171,7 +192,7 @@ export async function branchStore(token){
         after=items.at(-1).ref
       }
     },
-    add:(item,branch_id)=>send('add',{item,branch_id}),
+    add:({system_bp:accepted_bp=0,...item},branch_id)=>send('add',{item,branch_id,accepted_bp}),
     void:(ref,branch_id)=>send('void',{ref,branch_id})
   }
 }

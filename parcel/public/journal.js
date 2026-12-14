@@ -1,6 +1,7 @@
+import {calculator,partnerPanel,parseRate} from './partners.js'
 import {showDay,showSlip} from './print.js'
 import {satang} from './model.js'
-import {kinds,parcels,dayAt,today,amounts,rollup,csv,branchStore,deviceStore,backup,readBackup} from './journal-store.js'
+import {kinds,parcels,systemFee,sumFees,dayAt,today,amounts,rollup,csv,branchStore,deviceStore,backup,readBackup} from './journal-store.js'
 
 const mode=document.documentElement.dataset.mode
 if(!['device','branch'].includes(mode))throw Error('โหมดไม่ถูกต้อง')
@@ -32,7 +33,7 @@ root.innerHTML=`
     </div>
     <div class="printHelp"><button class="quiet" id="samplePrint">ลองพิมพ์ตัวอย่าง</button><span>พิมพ์ของร้านได้โดยแตะรายการที่บันทึกแล้ว</span></div>
     <div class="overview">
-      <div><small>กำไรรวม</small><b id="profit"></b></div>
+      <div><small>กำไรหลังค่าระบบ</small><b id="profit"></b></div>
       <div><small>รายได้ร้าน</small><b id="revenue"></b></div>
       <div><small>รับแทนผู้ให้บริการ</small><b id="principal"></b></div>
     </div>
@@ -48,6 +49,11 @@ root.innerHTML=`
          ${moneyField('amount','ยอดบิล (บาท)','')}${moneyField('fee','ค่าบริการร้าน')}
          ${moneyField('cost','ต้นทุนบริการ')}${moneyField('discount','ส่วนลด')}
         </div>
+        <div hidden id="shareFields">
+          <label>ค่าระบบจากกำไรพัสดุ (%)<input id="shareRate" inputmode="decimal" value="0.00" maxlength="6" ${local?'':'readonly'}></label>
+          <p>คิดเฉพาะกำไรที่เป็นบวก · ${local?'ตั้งตามข้อตกลงของร้าน':'ใช้อัตราล่าสุดของสาขา'}</p>
+          <div class="line"><span>ค่าระบบ</span><b id="shareFee">—</b></div>
+        </div>
         <div class="line"><span>ยอดรับรวม</span><b id="received">—</b></div>
         <div class="line"><span>กำไรรายการนี้</span><b id="net">—</b></div>
         <p id="problem" class="loss" role="alert"></p>
@@ -60,6 +66,7 @@ root.innerHTML=`
           <button type="button" class="secondary" id="dailyPrint">พิมพ์สรุปประจำวัน · A4</button>
           <button type="button" class="quiet" id="export">ดาวน์โหลด CSV</button>
         </article>
+        <details class="card" id="partner" hidden></details>
         <article class="card">
           <h2>รายการในสมุด</h2>
           <label>ค้นหาด้วยรหัสหรือบริการ<input id="search" type="search" placeholder="ค้นหารายการ"></label>
@@ -113,12 +120,16 @@ function display(){
   const summary=rollup(rows)
   for(const key of ['profit','revenue','principal'])get(key).textContent=money(summary[key])
   get('count').textContent=summary.count+' รายการ'
+  const fees=sumFees(rows)
+  get('profit').textContent=money(summary.profit-fees)
   const stats=get('summaryRows')
   stats.replaceChildren()
   row(stats,'ยอดรับรวม',money(summary.total))
   row(stats,'ต้นทุนร้าน',money(summary.cost))
   const freight=rollup(rows.filter(r=>parcels.includes(r.kind)))
-  row(stats,'กำไรจากพัสดุ',money(freight.profit))
+  row(stats,'กำไรขั้นต้น',money(summary.profit))
+  row(stats,'ค่าระบบ',money(fees))
+  row(stats,'กำไรพัสดุหลังค่าระบบ',money(freight.profit-fees))
   row(stats,'กำไรจากบิลและเติมเงิน',money(summary.profit-freight.profit))
   get('export').disabled=get('dailyPrint').disabled=!rows.length
   renderRows()
@@ -151,6 +162,20 @@ async function refresh(note=''){
   const day=get('day').value
   get('day').max=today()
   if(!day)throw Error('โปรดเลือกวันที่')
+  const panel=get('partner')
+  if(store.partner){
+    panel.hidden=true
+    const selected=branch()
+    const info=await store.partner(selected)
+    get('shareRate').value=(info.system_bp/100).toFixed(2)
+    preview()
+    partnerPanel(panel,info,store.branches,selected,event=>run(async()=>{
+      if(selected!==branch())throw Error('โปรดเลือกสาขาใหม่')
+      await store.event(event,selected)
+      await refresh('บันทึกแล้ว · '+event.ref)
+    }),row)
+    panel.hidden=false
+  }
   const result=await store.get(day,branch())
   for(const item of result)amounts(item)
   rows=result.sort((a,b)=>Date.parse(b.created)-Date.parse(a.created)||b.ref.localeCompare(a.ref))
@@ -160,6 +185,7 @@ async function refresh(note=''){
 function group(parcel){
   get('kind').replaceChildren()
   for(const [id,name] of kinds)if(parcels.includes(id)===parcel)get('kind').add(new Option(name,id))
+  get('shareFields').hidden=!parcel
   get('amount-label').textContent=parcel?'ราคาขายค่าส่ง':'ยอดบิล (บาท)'
   get('cost-label').textContent=parcel?'ต้นทุนขนส่ง':'ต้นทุนบริการ'
   for(const button of get('groups').children)button.setAttribute('aria-pressed',String((button.dataset.group==='parcel')===parcel))
@@ -170,6 +196,7 @@ function draft(){
   const item=Object.fromEntries(new FormData(entry))
   item.ref=item.ref.trim().toUpperCase()
   for(const key of ['amount','cost','fee','discount'])item[key]=satang(item[key])
+  item.system_bp=parcels.includes(item.kind)?parseRate(get('shareRate').value):0
   return item
 }
 function preview(){
@@ -177,9 +204,11 @@ function preview(){
     const item=draft()
     const calc=amounts({...item,ref:'PREVIEW'})
     get('received').textContent=money(calc.total)
-    get('net').textContent=money(calc.profit)
+    const fee=systemFee({...item,ref:'PREVIEW'})
+    get('shareFee').textContent=money(fee)
+    get('net').textContent=money(calc.profit-fee)
     get('net').className=calc.profit<0?'loss':'gain'
-  }catch{get('received').textContent=get('net').textContent='—'}
+  }catch{get('shareFee').textContent=get('received').textContent=get('net').textContent='—'}
   get('problem').textContent=''
 }
 function review(item,adding){
@@ -193,7 +222,8 @@ function review(item,adding){
   row(container,'ส่วนลด',money(item.discount))
   row(container,'ต้นทุน',money(item.cost))
   row(container,'ยอดรับรวม',money(calc.total))
-  row(container,'กำไร',money(calc.profit))
+  if(parcels.includes(item.kind))row(container,'ค่าระบบ '+((item.system_bp??0)/100).toFixed(2)+'%',money(systemFee(item)))
+  row(container,'กำไร',money(calc.profit-systemFee(item)))
   if(item.voided)row(container,'ยกเลิกแล้ว',dayAt(item.voided))
   pending={item,adding,branchId:branch()}
   get('slip').hidden=adding||!!item.voided
@@ -215,7 +245,11 @@ get('slip').onclick=()=>{if(pending&&!pending.adding)printEntry(pending.item)}
 get('dailyPrint').onclick=()=>showDay({
   branch:branchName(),mode:source(),day:get('day').value,summary:rollup(rows),
   voided:rows.filter(r=>r.voided).length,
-  groups:Array.from(kinds,([kind,name])=>({name,totals:rollup(rows.filter(r=>r.kind===kind))}))
+  systemFee:sumFees(rows),
+  groups:Array.from(kinds,([kind,name])=>{
+    const items=rows.filter(r=>r.kind===kind)
+    return {name,totals:rollup(items),share:sumFees(items)}
+  })
 })
 entry.onsubmit=e=>{
   e.preventDefault()
@@ -274,6 +308,8 @@ get('search').oninput=()=>{count=20;renderRows()}
 get('more').onclick=()=>{count+=20;renderRows()}
 for(const btn of root.querySelectorAll('[data-close]'))btn.onclick=()=>btn.closest('dialog').close()
 if(local){
+  get('partner').hidden=false
+  calculator(get('partner'))
   get('backup').onclick=()=>transfer.showModal()
   transfer.onclose=()=>{get('pass').value=get('file').value=get('fileError').textContent=''}
   async function transferData(restore){
