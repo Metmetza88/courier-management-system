@@ -12,18 +12,23 @@ for pattern in ("server/inc/*.php", "server/*.php", "Admin/smart_parcel.php", "A
     for file in src.glob(pattern):
         shutil.copy(file, root / file.relative_to(src))
 
+shutil.copytree(src / "parcel/public", root / "parcel/public")
+shutil.copy(src / "Admin/journal.php", root / "Admin")
+
 # Only load DDL for a new disposable database. Refuse an existing schema.
 ddl = (src / "Database/royal_express_db.sql").read_text()
 statements = re.findall(r"(?ms)^(?:CREATE TABLE|ALTER TABLE) .*?;", ddl)
 assert len([s for s in statements if s.startswith("CREATE TABLE")]) == 9
 assert all("INSERT INTO" not in s for s in statements)
 (root / "schema.sql").write_text("\n".join(statements) + "\n" +
-    (src / "Database/shippop_sandbox.sql").read_text() + """
+    (src / "Database/shippop_sandbox.sql").read_text() +
+    (src / "Database/counter_journal.sql").read_text() + """
 INSERT INTO branch VALUES(101,'North',0),(202,'South',0),(303,'Inactive',1);
 INSERT INTO employee (emp_id,name,email,phone,nic,address,gender,password,is_deleted,branch_id)
 VALUES (101,'A','north@test.invalid','','','',1,'test-login',0,101),
        (202,'B','south@test.invalid','','','',1,'test-login',0,202),
        (303,'C','admin','','','',1,'test-login',0,0),
+       (505,'E','team@test.invalid','','','',1,'test-login',0,101),
        (404,'D','off@test.invalid','','','',1,'test-login',1,101);
 INSERT INTO customer (customer_id,name,email,phone,nic,address,gender,password,is_deleted)
 VALUES (1,'Customer','customer@test.invalid','','','',1,'test-login',0);

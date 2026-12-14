@@ -180,3 +180,7 @@ nav .active::before{content:"";position:absolute;background:#ee1c32;border-radiu
   .services button{font-size:.85rem;gap:5px;padding-block:11px}
   nav button{font-size:clamp(.69rem,3.2vw,.81rem)}
 }
+
+.journalLink{display:flex;gap:8px;align-items:center;color:var(--accent);background:#fff;border:1px solid #ccd9ed;padding:11px 14px;border-radius:12px;margin-bottom:15px;text-decoration:none;font-weight:650}
+.journalLink small{font-size:.84rem;margin-left:auto;font-weight:450}
+@media(max-width:365px){.journalLink{font-size:.92rem;padding-inline:9px;gap:4px}.journalLink small{font-size:.76rem}}

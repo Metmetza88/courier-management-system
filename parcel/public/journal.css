@@ -1,0 +1,47 @@
+#journal [hidden]{display:none}
+#journal header{padding:10px max(calc((100vw - 1100px)/2),4vw)}
+#journal .brand{width:165px}
+#journal a{color:var(--accent);font-weight:600;font-size:.9rem}
+#journal section{max-width:1150px}
+#journal .heading{margin-bottom:8px}
+#journal .badge{font-size:.83rem;letter-spacing:0}
+.notice{max-width:830px;line-height:1.6}
+#status:not(:empty){background:white;margin-top:12px;font-weight:600;padding:12px 16px;border-radius:12px;overflow-wrap:anywhere}
+.bar{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:16px 0}
+.bar .quiet{border:1px solid var(--line);background:white;min-height:46px}
+.bar input{min-width:0;appearance:none}
+.bar select{max-width:300px}
+.overview{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;padding:22px 26px;background:linear-gradient(110deg,#051c47,#124aa3);border-radius:18px;color:white;box-shadow:0 5px 18px #0324510f}
+.overview small{display:block;color:#d9e8ff}
+.overview b{font-size:1.6rem;overflow-wrap:anywhere;letter-spacing:-.3px}
+.work{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start;gap:18px;margin-top:18px}
+#groups{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#edf2f8;border-radius:12px;padding:4px;margin-bottom:15px}
+#groups button{border-radius:9px;padding:8px 5px;font-size:.95rem}
+#groups [aria-pressed=true]{color:#fff;background:#0d49ac}
+#entry p,#records{margin-top:8px}
+#entry .grid{margin-bottom:12px}
+#entry button.primary{background:#c6152e}
+#records{font-size:.93rem;color:var(--muted)}
+#records button{overflow-wrap:anywhere;color:var(--ink)}
+#records button b{flex:none}
+#journal dialog{max-height:88vh}
+#transfer label{margin-top:16px}
+#transfer p{margin-top:10px}
+@media(max-width:760px){
+  #journal section{max-width:590px}
+  .work{grid-template-columns:100%;gap:14px;margin-top:14px}
+  .overview{padding:16px;gap:8px;grid-template-columns:1fr 1fr}
+  .overview>div:first-child{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff36;padding-bottom:8px;gap:8px}
+  .overview>div:first-child b{font-size:1.45rem}
+  .overview small{font-size:.8rem}
+  .overview b{font-size:1.09rem}
+  .bar{display:grid;grid-template-columns:1fr auto auto;gap:6px}
+  .bar .quiet{font-size:.82rem;padding:8px}
+  .bar input{padding:9px 6px;min-height:46px}
+  .bar label:has(select){grid-column:1/-1}
+  .bar select{max-width:100%}
+}
+@media(max-width:374px){
+  .bar{grid-template-columns:1fr 1fr}
+  .bar label{grid-column:1/-1}
+}

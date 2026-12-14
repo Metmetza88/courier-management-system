@@ -208,7 +208,11 @@ def dispatch(db, employee_id, email, body):
     staff = db.fetchone()
     require(staff and staff["email"] == email, "forbidden")
     scope = None if staff["email"] == "admin" else staff["branch_id"]
+    require(scope is not None or staff["email"] == "admin", "forbidden")
     action = body.get("action")
+    if action == "journal_branches":
+        import journal
+        return journal.branches(db, scope)
     if action == "dashboard":
         return dashboard(db, scope)
     branch = body.get("branch_id")
@@ -217,6 +221,9 @@ def dispatch(db, employee_id, email, body):
         "SELECT branch_id FROM branch WHERE branch_id=%s AND is_deleted=0", (branch,)
     )
     require(db.fetchone(), "forbidden")
+    if action in ("journal_day", "journal_add", "journal_void"):
+        import journal
+        return journal.dispatch(db, employee_id, scope is None, branch, body)
     require(os.getenv("SHIPPOP_ENABLE_READONLY") == "1", "reads_disabled")
     if action == "member":
         return {"verified": shippop.member()}

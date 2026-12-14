@@ -1,0 +1,276 @@
+import {satang} from './model.js'
+import {kinds,parcels,dayAt,today,amounts,rollup,csv,branchStore,deviceStore,backup,readBackup} from './journal-store.js'
+
+const mode=document.documentElement.dataset.mode
+if(!['device','branch'].includes(mode))throw Error('โหมดไม่ถูกต้อง')
+const local=mode==='device'
+if(!local){
+  // Recheck the authenticated session on back/forward restoration.
+  addEventListener('pageshow',event=>{if(event.persisted)location.reload()})
+}
+const root=document.querySelector('#journal')
+const get=id=>document.getElementById(id)
+const money=n=>'฿'+(n/100).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2})
+const time=instant=>new Date(instant).toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'})
+const logo=new URL('./chaylueklab-express.png',import.meta.url).href
+const moneyField=(id,title,value='0.00')=>`<label><span id="${id}-label">${title}</span><input name="${id}" inputmode="decimal" required placeholder="0.00" value="${value}" maxlength="10"></label>`
+root.innerHTML=`
+<header><div class="brand"><img src="${logo}" alt="Chaylueklab Express"></div>
+<a href="${local?'./index.html':'./smart_parcel.php'}">${local?'ไปหน้าเดโม':'กลับหน้า Sandbox'}</a></header>
+<section>
+  <div class="heading"><h1>สมุดรายวัน</h1><span class="badge">${local?'เฉพาะเครื่องนี้':'ฐานสาขา · STAGING'}</span></div>
+  <p class="notice">ใช้จดยอดที่ทำผ่านช่องทางอื่นแล้วเท่านั้น ไม่มีการชำระเงินหรือจองขนส่ง
+  ${local?' ใช้เครื่องส่วนตัวเท่านั้น สำรองไฟล์ก่อนเปลี่ยนลิงก์ เปลี่ยนเครื่อง หรือล้างข้อมูล':''}</p>
+  <div role="status" id="status">กำลังเปิดสมุด…</div>
+  <div id="desk" hidden>
+    <div class="bar">
+      ${local?'':'<label>สาขา<select id="office"></select></label>'}
+      <label>วันที่ตามเวลาไทย<input type="date" id="day" required></label>
+      <button class="quiet" id="reload">โหลดใหม่</button>
+      ${local?'<button class="quiet" id="backup">สำรอง / นำเข้า</button>':''}
+    </div>
+    <div class="overview">
+      <div><small>กำไรรวม</small><b id="profit"></b></div>
+      <div><small>รายได้ร้าน</small><b id="revenue"></b></div>
+      <div><small>รับแทนผู้ให้บริการ</small><b id="principal"></b></div>
+    </div>
+    <div class="work">
+      <form id="entry" class="card" autocomplete="off">
+        <h2>จดรายการวันนี้</h2>
+        <div id="groups"><button type="button" data-group="bill" aria-pressed="true">บิลและเติมเงิน</button>
+          <button type="button" data-group="parcel" aria-pressed="false">พัสดุ</button></div>
+        <label>บริการ<select name="kind" id="kind"></select></label>
+        <label>รหัสรายการภายในร้าน<input required name="ref" autocapitalize="characters" maxlength="32" placeholder="เช่น B-001" spellcheck="false"></label>
+        <p>ขึ้นต้นด้วย A–Z ห้ามใช้รหัสซ้ำ ไม่ต้องใส่เบอร์โทรหรือเลขบัญชี</p>
+        <div class="grid">
+         ${moneyField('amount','ยอดบิล (บาท)','')}${moneyField('fee','ค่าบริการร้าน')}
+         ${moneyField('cost','ต้นทุนบริการ')}${moneyField('discount','ส่วนลด')}
+        </div>
+        <div class="line"><span>ยอดรับรวม</span><b id="received">—</b></div>
+        <div class="line"><span>กำไรรายการนี้</span><b id="net">—</b></div>
+        <p id="problem" class="loss" role="alert"></p>
+        <button class="primary" type="submit">ตรวจยอดก่อนจด</button>
+      </form>
+      <div class="stack">
+        <article class="card">
+          <h2>สรุปประจำวัน <small id="count"></small></h2>
+          <div id="summaryRows"></div>
+          <button type="button" class="quiet" id="export">ดาวน์โหลด CSV</button>
+        </article>
+        <article class="card">
+          <h2>รายการในสมุด</h2>
+          <label>ค้นหาด้วยรหัสหรือบริการ<input id="search" type="search" placeholder="ค้นหารายการ"></label>
+          <div id="records"></div>
+          <button id="more" class="quiet" hidden>ดูเพิ่ม</button>
+        </article>
+      </div>
+    </div>
+  </div>
+</section>
+<dialog id="review"><h2 id="reviewTitle"></h2><div id="reviewRows"></div>
+<p class="note">บันทึกภายในร้านเท่านั้น ใช้เป็นหลักฐานการชำระเงินไม่ได้</p>
+<button type="button" class="primary" id="commit"></button>
+<button type="button" class="quiet" data-close>กลับ</button></dialog>
+<dialog id="transfer"><h2>สำรองสมุดทั้งเล่ม</h2>
+<p>ไฟล์ .express เข้ารหัสด้วยรหัสผ่านที่คุณกำหนด หากลืมจะกู้ไฟล์ไม่ได้ การนำเข้าจะเพิ่มเฉพาะรายการใหม่และไม่เขียนทับของเดิม</p>
+<label>รหัสผ่านไฟล์ อย่างน้อย 10 ตัวอักษร<input id="pass" type="password" autocomplete="new-password" minlength="10"></label>
+<button type="button" class="primary" id="save">ดาวน์โหลดไฟล์สำรอง</button>
+<label>นำเข้าจากอุปกรณ์อื่น<input type="file" id="file" accept=".express,application/octet-stream"></label>
+<button type="button" id="restore" class="primary">นำเข้าด้วยรหัสผ่านนี้</button>
+<p class="loss" role="alert" id="fileError"></p><button class="quiet" data-close>ปิด</button></dialog>`
+
+let store, rows=[], pending, locked=false, count=20
+const entry=get('entry'), modal=get('review'), transfer=get('transfer')
+const branch=()=>local?null:Number(get('office').value)
+const branchName=()=> local?'สมุดเครื่องนี้':get('office').selectedOptions[0].text
+function status(message,error=false){
+  get('status').textContent=message
+  get('status').className=error?'loss':'gain'
+}
+async function run(action){
+  if(locked)return
+  locked=true
+  get('desk').inert=true
+  try{await action()}catch(e){
+    status(e.message||'ทำรายการไม่ได้ โปรดตรวจสอบข้อมูล',true)
+    get('status').scrollIntoView({block:'center'})
+  }finally{locked=false;get('desk').inert=false}
+}
+function row(parent,title,value){
+  const line=document.createElement('div')
+  line.className='line'
+  const label=document.createElement('span'),detail=document.createElement('b')
+  label.textContent=title
+  detail.textContent=value
+  line.append(label,detail)
+  parent.append(line)
+}
+function display(){
+  const summary=rollup(rows)
+  for(const key of ['profit','revenue','principal'])get(key).textContent=money(summary[key])
+  get('count').textContent=summary.count+' รายการ'
+  const stats=get('summaryRows')
+  stats.replaceChildren()
+  row(stats,'ยอดรับรวม',money(summary.total))
+  row(stats,'ต้นทุนร้าน',money(summary.cost))
+  const freight=rollup(rows.filter(r=>parcels.includes(r.kind)))
+  row(stats,'กำไรจากพัสดุ',money(freight.profit))
+  row(stats,'กำไรจากบิลและเติมเงิน',money(summary.profit-freight.profit))
+  get('export').disabled=!rows.length
+  renderRows()
+}
+function renderRows(){
+  const parent=get('records'), query=get('search').value.trim().toUpperCase()
+  parent.replaceChildren()
+  const filtered=rows.filter(item=>(item.ref+' '+kinds.get(item.kind)).toUpperCase().includes(query))
+  if(!filtered.length)parent.textContent=query?'ไม่พบรายการที่ค้นหา':'ยังไม่มีรายการในวันนี้'
+  for(const item of filtered.slice(0,count)){
+    const button=document.createElement('button')
+    button.className='billEntry'
+    const text=document.createElement('span'),detail=document.createElement('small'),price=document.createElement('b')
+    text.textContent=kinds.get(item.kind)
+    detail.textContent=time(item.created)+' · '+item.ref
+    price.textContent=item.voided?'ยกเลิกแล้ว':money(amounts(item).total)
+    text.append(detail)
+    button.append(text,price)
+    button.onclick=()=>review(item,false)
+    parent.append(button)
+  }
+  get('more').hidden=filtered.length<=count
+}
+async function refresh(note=''){
+  rows=[]
+  display()
+  count=20
+  get('search').value=''
+  const day=get('day').value
+  get('day').max=today()
+  if(!day)throw Error('โปรดเลือกวันที่')
+  const result=await store.get(day,branch())
+  for(const item of result)amounts(item)
+  rows=result.sort((a,b)=>Date.parse(b.created)-Date.parse(a.created)||b.ref.localeCompare(a.ref))
+  display()
+  status(note)
+}
+function group(parcel){
+  get('kind').replaceChildren()
+  for(const [id,name] of kinds)if(parcels.includes(id)===parcel)get('kind').add(new Option(name,id))
+  get('amount-label').textContent=parcel?'ราคาขายค่าส่ง':'ยอดบิล (บาท)'
+  get('cost-label').textContent=parcel?'ต้นทุนขนส่ง':'ต้นทุนบริการ'
+  for(const button of get('groups').children)button.setAttribute('aria-pressed',String((button.dataset.group==='parcel')===parcel))
+  for(const name of ['amount','cost','fee','discount'])entry.elements[name].value=name==='amount'?'':'0.00'
+  preview()
+}
+function draft(){
+  const item=Object.fromEntries(new FormData(entry))
+  item.ref=item.ref.trim().toUpperCase()
+  for(const key of ['amount','cost','fee','discount'])item[key]=satang(item[key])
+  return item
+}
+function preview(){
+  try{
+    const item=draft()
+    const calc=amounts({...item,ref:'PREVIEW'})
+    get('received').textContent=money(calc.total)
+    get('net').textContent=money(calc.profit)
+    get('net').className=calc.profit<0?'loss':'gain'
+  }catch{get('received').textContent=get('net').textContent='—'}
+  get('problem').textContent=''
+}
+function review(item,adding){
+  const calc=amounts(item), container=get('reviewRows')
+  const canVoid=!item.voided&&(local||item.can_void===1)
+  container.replaceChildren()
+  get('reviewTitle').textContent=adding?'ตรวจยอดก่อนจด':'รายละเอียดในสมุด'
+  row(container,branchName(),item.ref)
+  row(container,kinds.get(item.kind),money(item.amount))
+  row(container,'ค่าบริการ',money(item.fee))
+  row(container,'ส่วนลด',money(item.discount))
+  row(container,'ต้นทุน',money(item.cost))
+  row(container,'ยอดรับรวม',money(calc.total))
+  row(container,'กำไร',money(calc.profit))
+  if(item.voided)row(container,'ยกเลิกแล้ว',dayAt(item.voided))
+  pending={item,adding,branchId:branch()}
+  get('commit').hidden=!adding&&!canVoid
+  get('commit').textContent=adding?'ยืนยันจดลงสมุด':'ยกเลิกรายการในสมุด'
+  modal.showModal()
+}
+entry.onsubmit=e=>{
+  e.preventDefault()
+  try{review(draft(),true)}catch(error){get('problem').textContent=error.message}
+}
+entry.oninput=preview
+get('groups').onclick=e=>{if(e.target.dataset.group)group(e.target.dataset.group==='parcel')}
+get('commit').onclick=()=>{
+  if(!pending||!modal.open)return
+  const {item,adding,branchId}=pending
+  if(!adding&&!confirm('ยกเลิก '+item.ref+' ในสมุดเท่านั้น โดยไม่คืนเงินหรือยกเลิกกับผู้ให้บริการ?'))return
+  pending=null
+  modal.close()
+  run(async()=>{
+    if(branchId!==branch())throw Error('สาขาเปลี่ยน โปรดตรวจสอบอีกครั้ง')
+    if(adding){
+      await store.add(item,branchId)
+      get('day').value=today()
+      entry.elements.ref.value=''
+      entry.elements.amount.value=''
+      entry.elements.discount.value='0.00'
+      entry.elements.cost.value='0.00'
+      entry.elements.fee.value='0.00'
+      preview()
+    }else await store.void(item.ref,branchId)
+    await refresh((adding?'จดลงสมุดแล้ว · ':'ยกเลิกในสมุดแล้ว · ')+item.ref)
+    get('status').scrollIntoView({block:'center'})
+  })
+}
+function download(blob,name){
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(blob)
+  link.download=name
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),60000)
+}
+get('export').onclick=()=>download(new Blob([csv(rows)],{type:'text/csv;charset=utf-8'}),'express-'+(branch()??'device')+'-'+get('day').value+'.csv')
+get('reload').onclick=get('day').onchange=()=>run(()=>refresh())
+if(!local)get('office').onchange=()=>run(async()=>{
+  entry.reset()
+  group(false)
+  await refresh()
+})
+get('search').oninput=()=>{count=20;renderRows()}
+get('more').onclick=()=>{count+=20;renderRows()}
+for(const btn of root.querySelectorAll('[data-close]'))btn.onclick=()=>btn.closest('dialog').close()
+if(local){
+  get('backup').onclick=()=>transfer.showModal()
+  transfer.onclose=()=>{get('pass').value=get('file').value=get('fileError').textContent=''}
+  async function transferData(restore){
+    get('restore').disabled=get('save').disabled=true
+    try{
+      const password=get('pass').value
+      if(password.length<10)throw Error('ใช้รหัสผ่านอย่างน้อย 10 ตัวอักษร')
+      if(restore){
+        const items=await readBackup(get('file').files[0],password)
+        if(!confirm('ตรวจพบ '+items.length+' รายการ นำเข้าสมุดเครื่องนี้โดยไม่ทับข้อมูลเดิม?'))return
+        const added=await store.restore(items)
+        transfer.close()
+        await run(()=>refresh('นำเข้าแล้ว '+added+' รายการ'))
+      }else{
+        const blob=await backup(await store.get(),password)
+        download(blob,'express-'+today()+'.express')
+        transfer.close()
+      }
+    }catch(e){get('fileError').textContent=e.message}
+    finally{get('restore').disabled=get('save').disabled=false}
+  }
+  get('save').onclick=()=>transferData(false)
+  get('restore').onclick=()=>transferData(true)
+  if('serviceWorker' in navigator && isSecureContext)navigator.serviceWorker.register('./sw.js').catch(()=>{})
+}
+get('day').value=get('day').max=today()
+group(false)
+run(async()=>{
+  store=local?await deviceStore():await branchStore(document.querySelector('meta[name=parcel-token]').content)
+  if(!local)for(const b of store.branches)get('office').add(new Option(b.branch_name,b.branch_id))
+  await refresh()
+  get('desk').hidden=false
+})
