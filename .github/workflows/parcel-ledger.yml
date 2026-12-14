@@ -51,7 +51,7 @@ jobs:
           MYSQL_PWD: root
         run: |
           python3 -m pip install playwright==1.62.0
-          python3 -m playwright install chromium
+          python3 -m playwright install --with-deps chromium webkit
           mysql -u root -e 'CREATE DATABASE sandboxtest'
           sh tests/run_stack.sh > "$RUNNER_TEMP/parcel-stack.log" 2>&1 &
           stack=$!
@@ -63,3 +63,4 @@ jobs:
           python3 tests/partner_browser.py
           python3 tests/journal_mobile.py
           python3 tests/counter_print.py
+          python3 tests/journal_recovery.py

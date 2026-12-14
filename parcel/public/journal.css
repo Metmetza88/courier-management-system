@@ -56,3 +56,9 @@
 #partner .verified input{width:20px;min-height:20px;margin:0}
 #shareFields{background:#f1f6fe;padding:12px 14px;border-radius:12px}
 #shareFields .line{padding-bottom:0}
+#recovery{margin:12px 0;padding:16px;border-radius:14px;background:#fff;border:1px solid var(--line)}
+#recovery p+p{margin-top:6px}
+#recovery button{margin-top:12px;width:100%}
+#journal .printHelp{margin-top:14px}
+#desk.paperOnly .bar,#desk.paperOnly .overview,#desk.paperOnly .stack{display:none}
+#desk.paperOnly .work{grid-template-columns:minmax(0,540px)}

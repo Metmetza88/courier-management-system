@@ -1,7 +1,7 @@
 import {calculator,partnerPanel,parseRate} from './partners.js'
 import {showDay,showSlip} from './print.js'
 import {satang} from './model.js'
-import {kinds,parcels,systemFee,sumFees,dayAt,today,amounts,rollup,csv,branchStore,deviceStore,backup,readBackup} from './journal-store.js'
+import {StorageIssue,kinds,parcels,systemFee,sumFees,dayAt,today,amounts,rollup,csv,branchStore,deviceStore,backup,readBackup} from './journal-store.js'
 
 const mode=document.documentElement.dataset.mode
 if(!['device','branch'].includes(mode))throw Error('โหมดไม่ถูกต้อง')
@@ -24,6 +24,13 @@ root.innerHTML=`
   <p class="notice">ใช้จดยอดที่ทำผ่านช่องทางอื่นแล้วเท่านั้น ไม่มีการชำระเงินหรือจองขนส่ง
   ${local?' ใช้เครื่องส่วนตัวเท่านั้น สำรองไฟล์ก่อนเปลี่ยนลิงก์ เปลี่ยนเครื่อง หรือล้างข้อมูล':''}</p>
   <div role="status" id="status">กำลังเปิดสมุด…</div>
+  <div id="recovery" hidden>
+    <p>ลองปิดแท็บสมุดร้านอื่นแล้วกดเปิดอีกครั้ง ถ้าใช้ iPhone ให้แตะรูปเข็มทิศเพื่อเปิดใน Safari</p>
+    <p>อย่าล้างข้อมูลเว็บไซต์ ข้อมูลอยู่แยกตามเบราว์เซอร์และลิงก์</p>
+    <button type="button" class="secondary" id="retry">ลองเปิดสมุดอีกครั้ง</button>
+    <button type="button" class="quiet" id="paperOnly">พิมพ์ยอดโดยไม่บันทึก</button>
+  </div>
+    <div class="printHelp"><button class="quiet" id="samplePrint">ลองพิมพ์ตัวอย่าง</button><span>พิมพ์ของร้านได้โดยแตะรายการที่บันทึกแล้ว</span></div>
   <div id="desk" hidden>
     <div class="bar">
       ${local?'':'<label>สาขา<select id="office"></select></label>'}
@@ -31,7 +38,6 @@ root.innerHTML=`
       <button class="quiet" id="reload">โหลดใหม่</button>
       ${local?'<button class="quiet" id="backup">สำรอง / นำเข้า</button>':''}
     </div>
-    <div class="printHelp"><button class="quiet" id="samplePrint">ลองพิมพ์ตัวอย่าง</button><span>พิมพ์ของร้านได้โดยแตะรายการที่บันทึกแล้ว</span></div>
     <div class="overview">
       <div><small>กำไรหลังค่าระบบ</small><b id="profit"></b></div>
       <div><small>รายได้ร้าน</small><b id="revenue"></b></div>
@@ -90,7 +96,7 @@ root.innerHTML=`
 <button type="button" id="restore" class="primary">นำเข้าด้วยรหัสผ่านนี้</button>
 <p class="loss" role="alert" id="fileError"></p><button class="quiet" data-close>ปิด</button></dialog>`
 
-let store, rows=[], pending, locked=false, count=20
+let store, rows=[], pending, locked=false, count=20, printOnly=false
 const entry=get('entry'), modal=get('review'), transfer=get('transfer')
 const branch=()=>local?null:Number(get('office').value)
 const branchName=()=> local?'สมุดเครื่องนี้':get('office').selectedOptions[0].text
@@ -103,7 +109,11 @@ async function run(action){
   locked=true
   get('desk').inert=true
   try{await action()}catch(e){
-    status(e.message||'ทำรายการไม่ได้ โปรดตรวจสอบข้อมูล',true)
+    if(local && (e instanceof StorageIssue || get('desk').hidden)){
+      get('recovery').hidden=false
+      get('desk').hidden=true
+      status(e instanceof StorageIssue?e.message:'เปิดสมุดไม่สำเร็จ กรุณาลองอีกครั้ง',true)
+    }else status(e.message||'ทำรายการไม่ได้ โปรดตรวจสอบข้อมูล',true)
     get('status').scrollIntoView({block:'center'})
   }finally{locked=false;get('desk').inert=false}
 }
@@ -236,9 +246,9 @@ get('samplePrint').onclick=()=>showSlip({
   mode:'DEMO · ตัวอย่างเท่านั้น',branch:'สาขาตัวอย่าง',name:'ค่าจัดส่งพัสดุ',parcel:true,
   weight:1000,amount:6500,fee:500,discount:200,total:6800
 })
-function printEntry(item){
+function printEntry(item,mode=source()){
   if(!item || item.voided)return
-  showSlip({...item,mode:source(),branch:branchName(),name:kinds.get(item.kind),
+  showSlip({...item,mode,branch:branchName(),name:kinds.get(item.kind),
     total:amounts(item).total,parcel:parcels.includes(item.kind)})
 }
 get('slip').onclick=()=>{if(pending&&!pending.adding)printEntry(pending.item)}
@@ -253,12 +263,16 @@ get('dailyPrint').onclick=()=>showDay({
 })
 entry.onsubmit=e=>{
   e.preventDefault()
-  try{review(draft(),true)}catch(error){get('problem').textContent=error.message}
+  try{
+    const item=draft()
+    if(printOnly)printEntry(item,'ตรวจยอด · ไม่ได้บันทึก')
+    else review(item,true)
+  }catch(error){get('problem').textContent=error.message}
 }
 entry.oninput=preview
 get('groups').onclick=e=>{if(e.target.dataset.group)group(e.target.dataset.group==='parcel')}
 get('commit').onclick=()=>{
-  if(!pending||!modal.open)return
+  if(printOnly||!pending||!modal.open)return
   const {item,adding,branchId}=pending
   if(!adding&&!confirm('ยกเลิก '+item.ref+' ในสมุดเท่านั้น โดยไม่คืนเงินหรือยกเลิกกับผู้ให้บริการ?'))return
   pending=null
@@ -337,10 +351,33 @@ if(local){
 }
 get('day').value=get('day').max=today()
 group(false)
-run(async()=>{
+function paperMode(active){
+  printOnly=active
+  get('desk').classList.toggle('paperOnly',active)
+  get('paperOnly').hidden=active
+  entry.querySelector('h2').textContent=active?'สรุปยอด · ไม่บันทึกลงสมุด':'จดรายการวันนี้'
+  entry.querySelector('button.primary').textContent=active?'ดูตัวอย่างก่อนพิมพ์':'ตรวจยอดก่อนจด'
+}
+
+async function start(){
+  get('recovery').hidden=true
+  get('desk').hidden=true
+  status('กำลังเปิดสมุด…')
+  paperMode(false)
+  store?.close?.()
   store=local?await deviceStore():await branchStore(document.querySelector('meta[name=parcel-token]').content)
   if(!local)for(const b of store.branches)get('office').add(new Option(b.branch_name,b.branch_id))
   await refresh()
   get('desk').hidden=false
-  if(local && location.hash==='#print')get('samplePrint').click()
-})
+}
+if(local){
+  get('retry').onclick=()=>run(start)
+  get('paperOnly').onclick=()=>{
+    paperMode(true)
+    get('desk').hidden=false
+    entry.scrollIntoView({block:'start'})
+  }
+  // The sample has no journal data. It remains available even if storage is blocked.
+  if(location.hash==='#print')get('samplePrint').click()
+}
+run(start)

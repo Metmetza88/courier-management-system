@@ -54,23 +54,107 @@ export function csv(rows){
 }
 
 const conflict='รหัสนี้ถูกบันทึกแล้ว ตรวจประวัติก่อนทำรายการใหม่'
-const diskError='บันทึกในเบราว์เซอร์ไม่ได้ ตรวจพื้นที่ว่างและการอนุญาตจัดเก็บข้อมูล'
-export async function deviceStore(){
-  const db=await new Promise((resolve,reject)=>{
-    const req=indexedDB.open('express-counter-journal',1)
-    req.onupgradeneeded=()=>req.result.createObjectStore('entries',{keyPath:'ref'}).createIndex('day','day')
-    req.onsuccess=()=>resolve(req.result)
-    req.onerror=()=>reject(Error(diskError))
+const diskError='เปิดพื้นที่เก็บข้อมูลไม่ได้ โปรดตรวจสิทธิ์และพื้นที่ว่างของเบราว์เซอร์'
+const databaseName='express-counter-journal'
+const blocked='มีหน้าสมุดร้านอื่นเปิดอยู่ กรุณาปิดแท็บอื่นแล้วลองอีกครั้ง'
+export class StorageIssue extends Error {}
+
+function openJournal(version){
+  return new Promise((resolve,reject)=>{
+    let req, blockedTimer, stopped=false
+    const timeout=setTimeout(()=>fail(diskError),8000)
+    function clearTimers(){
+      clearTimeout(timeout)
+      clearTimeout(blockedTimer)
+    }
+    function fail(message){
+      stopped=true
+      clearTimers()
+      reject(new StorageIssue(message))
+    }
+    try{
+      // Opening the current version works for fresh profiles and previously repaired ones.
+      req=version===undefined?indexedDB.open(databaseName):indexedDB.open(databaseName,version)
+    }catch{return fail(diskError)}
+    // WebKit may briefly report a blocker while the earlier connection is closing.
+    req.onblocked=()=>{blockedTimer=setTimeout(()=>fail(blocked),1500)}
+    req.onerror=()=>fail(diskError)
+    req.onupgradeneeded=()=>{
+      clearTimeout(blockedTimer)
+      if(stopped)return req.transaction.abort()
+      const db=req.result
+      const entries=db.objectStoreNames.contains('entries')
+        ?req.transaction.objectStore('entries')
+        :db.createObjectStore('entries',{keyPath:'ref'})
+      if(!entries.indexNames.contains('day'))entries.createIndex('day','day')
+    }
+    req.onsuccess=()=>{
+      clearTimers()
+      const db=req.result
+      if(stopped)return db.close()
+      db.onversionchange=()=>db.close()
+      resolve(db)
+    }
   })
-  db.onversionchange=()=>db.close()
+}
+
+function inspectJournal(db){
+  if(!db.objectStoreNames.contains('entries'))return false
+  const tx=db.transaction(['entries'],'readonly')
+  const entries=tx.objectStore('entries')
+  if(entries.keyPath!=='ref')throw new StorageIssue('รูปแบบสมุดไม่ตรงกับรุ่นนี้ ระบบหยุดเพื่อรักษารายการเดิม')
+  if(!entries.indexNames.contains('day'))return new Promise((resolve,reject)=>{
+    tx.oncomplete=()=>resolve(false)
+    tx.onabort=()=>reject(new StorageIssue(diskError))
+  })
+  const day=entries.index('day')
+  if(day.keyPath!=='day'||day.unique)throw new StorageIssue('ดัชนีวันที่ไม่ตรงกับรุ่นนี้ ระบบหยุดเพื่อรักษารายการเดิม')
+  return true
+}
+
+async function connectJournal(){
+  let db=await openJournal()
+  try{
+    if(await inspectJournal(db))return db
+    // Only incomplete schemas need a version change. Never delete a database, store or index.
+    const next=db.version+1
+    db.close()
+    db=await openJournal(next)
+    if(await inspectJournal(db))return db
+    throw new StorageIssue(diskError)
+  }catch(error){
+    db.close()
+    throw error instanceof StorageIssue?error:new StorageIssue(diskError)
+  }
+}
+
+export async function deviceStore(){
+  let db=await connectJournal()
   // Resolve after the commit, including uniqueness checks across simultaneous tabs.
-  function run(mode,task){
+  async function run(mode,task){
+    let tx
+    try{
+      tx=db.transaction(['entries'],mode)
+    }catch{
+      // A mobile browser may have suspended this connection. No request has been submitted yet.
+      db.close()
+      db=await connectJournal()
+      try{tx=db.transaction(['entries'],mode)}catch{throw new StorageIssue(diskError)}
+    }
     return new Promise((resolve,reject)=>{
-      const tx=db.transaction('entries',mode)
       let message, result
       tx.oncomplete=()=>resolve(result)
-      tx.onabort=()=>reject(Error(message||(tx.error?.name==='ConstraintError'?conflict:diskError)))
-      task(tx.objectStore('entries'),data=>{result=data},reason=>{message=reason;tx.abort()})
+      tx.onabort=()=>{
+        if(message)return reject(Error(message))
+        if(tx.error?.name==='ConstraintError')return reject(Error(conflict))
+        reject(new StorageIssue(diskError))
+      }
+      try{
+        task(tx.objectStore('entries'),data=>{result=data},reason=>{message=reason;tx.abort()})
+      }catch{
+        tx.abort()
+        reject(new StorageIssue(diskError))
+      }
     })
   }
   function get(day){
@@ -81,6 +165,7 @@ export async function deviceStore(){
   }
   return {
     get,
+    close:()=>db.close(),
     add(item){
       systemFee(item)
       const created=new Date().toISOString()
