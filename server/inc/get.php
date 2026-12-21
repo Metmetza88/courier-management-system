@@ -193,35 +193,33 @@ function getLoginAdmin($data)
 {
     include 'connection.php';
 
-    $email = $data['email'];
-    $password = $data['password'];
-
-    $loginAdmin = "SELECT * FROM employee WHERE email = '$email' AND password ='$password'";
-    $countloginAdmin = mysqli_query($con, $loginAdmin);
-    $counts_loginAdmin = mysqli_num_rows($countloginAdmin);
-
-    $loginCustomer = "SELECT * FROM customer WHERE email = '$email' AND password ='$password'";
-    $count_loginCustomer = mysqli_query($con, $loginCustomer);
-    $counts_loginCustomer = mysqli_num_rows($count_loginCustomer);
-
-    $value = "";
-
-    if ($counts_loginAdmin > 0) {
-
-        $value = 'admin';
-
-        $res = checkemployee($email);
-        $row = mysqli_fetch_assoc($res);
-        $_SESSION['admin'] = $row['email'];
-    } else if ($counts_loginCustomer > 0) {
-
-        $value = 'customer';
-
-        $res = checkCustomerByEmail($email);
-        $row = mysqli_fetch_assoc($res);
-        $_SESSION['customer'] = $row['customer_id'];
+    $email = $data['email'] ?? '';
+    $password = $data['password'] ?? '';
+    if (!is_string($email) || !is_string($password)) {
+        return;
     }
-    echo $value;
+
+    // Keep the legacy login responses. Bind the staff session to a specific active employee.
+    foreach (['employee' => 'emp_id', 'customer' => 'customer_id'] as $table => $id) {
+        $stmt = $con->prepare("SELECT $id, email FROM $table WHERE email=? AND BINARY password=? AND is_deleted=0 LIMIT 1");
+        $stmt->bind_param('ss', $email, $password);
+        $stmt->execute();
+        $row = $stmt->get_result()->fetch_assoc();
+        if (!$row) {
+            continue;
+        }
+        session_regenerate_id(true);
+        unset($_SESSION['customer'], $_SESSION['admin'], $_SESSION['employee_id'], $_SESSION['parcel_token']);
+        if ($table === 'employee') {
+            $_SESSION['admin'] = $row['email'];
+            $_SESSION['employee_id'] = (int)$row['emp_id'];
+            echo 'admin';
+        } else {
+            $_SESSION['customer'] = $row['customer_id'];
+            echo 'customer';
+        }
+        return;
+    }
 }
 
 function checkemployee($email)

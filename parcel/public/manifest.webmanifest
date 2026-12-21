@@ -1,0 +1,31 @@
+{
+  "name": "Chaylueklab Express · DEMO",
+  "short_name": "Express Demo",
+  "lang": "th",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "theme_color": "#091f47",
+  "background_color": "#f3f6fa",
+  "icons": [
+    {
+      "src": "./192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "พัสดุที่จองแล้ว",
+      "url": "./journal.html#parcel"
+    },
+    {
+      "name": "สมุดรายวันเครื่องนี้",
+      "url": "./journal.html"
+    }
+  ]
+}

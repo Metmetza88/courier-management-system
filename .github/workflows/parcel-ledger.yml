@@ -1,0 +1,67 @@
+name: Parcel branch integration (offline)
+on:
+  push:
+    branches: [codex/shippop-branch-ledger]
+  pull_request:
+    paths:
+      - 'smart_parcel_python/**'
+      - 'tests/**'
+      - 'parcel/public/**'
+      - 'Admin/smart_parcel.php'
+      - 'Admin/journal.php'
+      - 'parcel/test/**'
+      - 'Admin/assets/js/parcel.js'
+      - 'server/**'
+      - 'Database/**'
+      - '.github/workflows/parcel-ledger.yml'
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check PHP and JavaScript
+        run: |
+          find Admin server -name '*.php' -not -path '*/assets/*' -print0 | xargs -0 -n1 php -l
+          node --check Admin/assets/js/parcel.js
+          node --test parcel/test/*.test.js
+      - name: Test against a disposable local database with provider calls mocked
+        env:
+          PARCEL_DB_NAME: parcel_integration_test
+          PARCEL_DB_USER: root
+          PARCEL_DB_HOST: 127.0.0.1
+          PARCEL_DB_PASSWORD: root
+          MYSQL_PWD: root
+        run: |
+          python3 -m pip install -r smart_parcel_python/requirements.txt
+          sudo systemctl start mysql
+          mysql -u root -e 'CREATE DATABASE parcel_integration_test'
+          mysql -u root parcel_integration_test < Database/royal_express_db.sql
+          mysql -u root parcel_integration_test < Database/shippop_sandbox.sql
+          python3 -m unittest discover -s smart_parcel_python -v
+      - name: Check the PHP session, browser, Python worker and MySQL with an offline provider
+        env:
+          PARCEL_DB_USER: root
+          PARCEL_DB_HOST: 127.0.0.1
+          PARCEL_DB_PASSWORD: root
+          MYSQL_PWD: root
+        run: |
+          python3 -m pip install playwright==1.62.0
+          python3 -m playwright install --with-deps chromium webkit
+          mysql -u root -e 'CREATE DATABASE sandboxtest'
+          sh tests/run_stack.sh > "$RUNNER_TEMP/parcel-stack.log" 2>&1 &
+          stack=$!
+          trap 'kill "$stack" 2>/dev/null || true' EXIT
+          curl --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 http://127.0.0.1:55237/server/parcel.php > /dev/null
+          python3 tests/branch_browser.py
+          python3 tests/mobile_demo.py
+          python3 tests/journal_browser.py
+          python3 tests/partner_browser.py
+          python3 tests/journal_mobile.py
+          python3 tests/counter_print.py
+          python3 tests/journal_recovery.py
+          python3 tests/booked_parcel.py

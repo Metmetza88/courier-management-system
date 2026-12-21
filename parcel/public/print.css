@@ -1,0 +1,39 @@
+#printPreview{width:min(94vw,460px);padding:16px;max-height:92dvh}
+#printPreview:has(.daily){width:min(95vw,760px)}
+#printPreview .paperControls{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#printPreview .quiet{width:auto;min-height:38px;padding:6px 11px}
+#printPreview select{margin-top:10px;font-size:1rem}
+.paperStage{padding:12px 5px;background:#edf0f6;overflow:auto;border-radius:10px;margin:12px 0}
+.paper{font:10pt/1.38 Parcel,sans-serif;text-align:center;color:#111;background:white;overflow-wrap:anywhere;padding:4mm;margin:0 auto}
+.paper.roll58{font-size:9pt;width:58mm}
+.paper.roll80,.paper.a4{width:80mm;max-width:100%}
+.paper.daily{font-size:11pt;padding:8mm;min-width:155mm}
+.paper img{width:36mm;display:block;margin:0 auto 2mm;filter:grayscale(1) contrast(1.6)}
+.paperTitle,.paperBranch,.paperWarning,.paperService{display:block}
+.paperTitle{font-size:1.24em}
+.paperWarning{border:1px solid;margin:1.8mm auto;padding:1mm}
+.paperService{border-top:1px dashed;padding-top:2mm;margin:2mm 0 1mm;font-size:1.1em}
+.paperLine{display:flex;justify-content:space-between;gap:1mm;text-align:left;padding:.7mm 0}
+.paperLine span{flex-shrink:0}
+.paperLine b{text-align:right}
+.paperTotal{border-block:1px solid;padding:1.5mm 0;font-size:1.08em;margin:1.5mm 0}
+.paperNote{font-size:.92em}
+.paper table{width:100%;border-collapse:collapse;font-size:.88em;margin:3mm 0 6mm}
+.paper th,.paper td{text-align:right;border-bottom:1px solid #ccc;padding:1.7mm .8mm}
+.paper tr>:first-child{text-align:left}
+#printCopy{display:none}
+@page roll58{size:58mm 130mm;margin:0}
+@page roll80{size:80mm 125mm;margin:0}
+@page office{size:A4 portrait;margin:12mm}
+@media print{
+  html,body{background:white!important;padding:0!important;margin:0!important;height:auto!important;overflow:visible!important}
+  body:has(#printCopy)>:not(#printCopy),dialog::backdrop{display:none!important}
+  #printCopy{display:block!important;max-width:none}
+  #printCopy.roll58{page:roll58}
+  #printCopy.roll80{page:roll80}
+  #printCopy.a4,#printCopy.daily{page:office}
+  #printCopy.a4{width:95mm;border:1px solid #bbb}
+  #printCopy.daily{width:100%;padding:0}
+  #printCopy.daily .paperLine{padding:1.5mm}
+  #printCopy.daily img{width:50mm}
+}
