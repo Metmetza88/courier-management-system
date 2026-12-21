@@ -2,9 +2,9 @@
 import {Shippop} from './shippop.js'
 import {example} from './public/model.js'
 
-const key=process.env.SHIPPOP_SANDBOX_API_KEY
+const key=process.env.SHIPPOP_API_KEY
 if (!key?.trim()) throw new Error('Missing Sandbox credential')
-const api=new Shippop(key,process.env.SHIPPOP_SANDBOX_EMAIL || 'test@shippop.com')
+const api=new Shippop(key,process.env.SHIPPOP_EMAIL)
 const day=new Date(Date.now()+7*3600000).toISOString().slice(0,10)
 
 async function run(name,fn) {

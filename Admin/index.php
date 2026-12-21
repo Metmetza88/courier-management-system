@@ -23,6 +23,12 @@
                             </a>
                         </li>
 
+                        <li class="sidebar-item">
+                            <a href="smart_parcel.php" class="sidebar-link">
+                                <i class="bi bi-box-seam"></i>
+                                <span>Smart Parcel Pro</span>
+                            </a>
+                        </li>
                         <li class="sidebar-item ">
                             <a href="customer.php" class='sidebar-link'>
                                 <i class="bi bi-people-fill"></i>

@@ -1,7 +1,7 @@
 name: SHIPPOP Sandbox (safe checks only)
 on:
   push:
-    branches: [feature/smart-parcel-pro]
+    branches: [feature/smart-parcel-pro, codex/shippop-sandbox-b3703]
     paths:
       - 'parcel/**'
       - 'smart_parcel_python/**'
@@ -11,17 +11,18 @@ permissions:
   contents: read
 jobs:
   python-safe-tests:
-    if: github.repository == 'Metmetza88/courier-management-system' && github.ref == 'refs/heads/feature/smart-parcel-pro'
+    if: github.repository == 'Metmetza88/courier-management-system' && (github.ref == 'refs/heads/feature/smart-parcel-pro' || github.ref == 'refs/heads/codex/shippop-sandbox-b3703')
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - run: python3 -m pip install -r smart_parcel_python/requirements.txt
       - name: Run offline Python safety tests
         run: python3 -m unittest discover -s smart_parcel_python -p 'test_*.py' -v
   node-safe-tests:
-    if: github.repository == 'Metmetza88/courier-management-system' && github.ref == 'refs/heads/feature/smart-parcel-pro'
+    if: github.repository == 'Metmetza88/courier-management-system' && (github.ref == 'refs/heads/feature/smart-parcel-pro' || github.ref == 'refs/heads/codex/shippop-sandbox-b3703')
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
