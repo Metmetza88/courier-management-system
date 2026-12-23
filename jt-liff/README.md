@@ -1,0 +1,9 @@
+# J&T Home สตึก @699pewdz
+
+Vercel ใช้ jt-liff เป็น root แยกจากระบบบัญชีหน้าร้าน รัน node --test test.mjs เพื่อทดสอบแบบจำลอง
+
+- ใช้ปุ่ม URI เปิด https://jt-satuek-line-menu.vercel.app/ หรือเติม ?service=pickup, pack, express, drop, hours หรือ branch ทีละค่า เปิดแชตผ่าน oaMessage ให้ผู้ใช้กดส่งเอง ข้อมูลร่างอยู่ใน URL ตอนเปิด LINE
+- ใน LINE Developers เลือก LINE Login ของร้าน ตั้ง LIFF endpoint เป็น https://jt-satuek-line-menu.vercel.app/ และตั้ง LIFF_ID ใน Vercel จากนั้น deploy ใหม่ ใช้ https://liff.line.me/{LIFF_ID} ในเมนู
+- สำหรับแชตเดิม ให้เพิ่ม rules.mjs ในตัวตอบเดิมก่อนข้อความทั่วไป หรือใช้คีย์เวิร์ดใน OA Manager เลือกผู้ตอบเพียงระบบเดียว
+- /api/webhook เป็นตัวเลือกสำหรับบัญชีที่ไม่มีระบบอื่นรับ event เท่านั้น ตอบเฉพาะคำตรงและ postback oa=jt&do=pickup เป็นต้น ข้ามรายละเอียดให้พนักงานตอบ อย่าแทนที่ webhook ที่ทำงานอื่น ตั้ง JT_LINE_SECRET, JT_LINE_TOKEN และ JT_BOT_ID (ค่า destination ของ Messaging API) ใน Vercel แล้ว deploy และ Verify ก่อนเปิดใช้ ห้ามใส่ค่าลับใน Git
+- ตรวจเวลาเปิดและพิกัดจาก Kit.patch กับร้านก่อนผูกเมนูจริง ทดสอบกดและพิมพ์ใน LINE ให้ตอบเพียงหนึ่งครั้ง
