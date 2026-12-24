@@ -1,0 +1,17 @@
+ขอรถเข้ารับ
+https://jt-satuek-line-menu.vercel.app/?service=pickup
+
+เช็กค่าส่ง
+https://jt-satuek-line-menu.vercel.app/?service=express
+
+กล่องและกันกระแทก
+https://jt-satuek-line-menu.vercel.app/?service=pack
+
+ฝาก Drop-off
+https://jt-satuek-line-menu.vercel.app/?service=drop
+
+เวลาเปิดร้าน
+https://jt-satuek-line-menu.vercel.app/?service=hours
+
+พิกัดร้าน
+https://jt-satuek-line-menu.vercel.app/?service=branch

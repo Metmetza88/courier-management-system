@@ -1,0 +1,89 @@
+{
+  "size": {
+    "width": 2500,
+    "height": 1686
+  },
+  "selected": true,
+  "name": "Satuek Home 6",
+  "chatBarText": "เมนูส่งพัสดุ",
+  "areas": [
+    {
+      "bounds": {
+        "x": 0,
+        "y": 0,
+        "width": 833,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "ขอรถเข้ารับ",
+        "uri": "https://jt-satuek-line-menu.vercel.app/?service=pickup"
+      }
+    },
+    {
+      "bounds": {
+        "x": 833,
+        "y": 0,
+        "width": 834,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "เช็กค่าส่ง",
+        "uri": "https://jt-satuek-line-menu.vercel.app/?service=express"
+      }
+    },
+    {
+      "bounds": {
+        "x": 1667,
+        "y": 0,
+        "width": 833,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "กล่องและกันกระแทก",
+        "uri": "https://jt-satuek-line-menu.vercel.app/?service=pack"
+      }
+    },
+    {
+      "bounds": {
+        "x": 0,
+        "y": 843,
+        "width": 833,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "ฝาก Drop-off",
+        "uri": "https://jt-satuek-line-menu.vercel.app/?service=drop"
+      }
+    },
+    {
+      "bounds": {
+        "x": 833,
+        "y": 843,
+        "width": 834,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "เวลาเปิดร้าน",
+        "uri": "https://jt-satuek-line-menu.vercel.app/?service=hours"
+      }
+    },
+    {
+      "bounds": {
+        "x": 1667,
+        "y": 843,
+        "width": 833,
+        "height": 843
+      },
+      "action": {
+        "type": "uri",
+        "label": "พิกัดร้าน",
+        "uri": "https://jt-satuek-line-menu.vercel.app/?service=branch"
+      }
+    }
+  ]
+}
