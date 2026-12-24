@@ -7,3 +7,6 @@ Vercel ใช้ jt-liff เป็น root แยกจากระบบบั�
 - สำหรับแชตเดิม ให้เพิ่ม rules.mjs ในตัวตอบเดิมก่อนข้อความทั่วไป หรือใช้คีย์เวิร์ดใน OA Manager เลือกผู้ตอบเพียงระบบเดียว
 - /api/webhook เป็นตัวเลือกสำหรับบัญชีที่ไม่มีระบบอื่นรับ event เท่านั้น ตอบเฉพาะคำตรงและ postback oa=jt&do=pickup เป็นต้น ข้ามรายละเอียดให้พนักงานตอบ อย่าแทนที่ webhook ที่ทำงานอื่น ตั้ง JT_LINE_SECRET, JT_LINE_TOKEN และ JT_BOT_ID (ค่า destination ของ Messaging API) ใน Vercel แล้ว deploy และ Verify ก่อนเปิดใช้ ห้ามใส่ค่าลับใน Git
 - ตรวจเวลาเปิดและพิกัดจาก Kit.patch กับร้านก่อนผูกเมนูจริง ทดสอบกดและพิมพ์ใน LINE ให้ตอบเพียงหนึ่งครั้ง
+
+### ลงทะเบียนผ่าน LINE Login Server API
+ใช้ Node 22 ขึ้นไป ตั้ง JT_LOGIN_ACCESS_TOKEN แบบชั่วคราวในสภาพแวดล้อมส่วนตัวของผู้ดูแล LINE Login ของร้านเท่านั้น จากนั้นรัน `node register.mjs` แล้วลบตัวแปรออก ห้ามส่ง Token ผ่านแชต สคริปต์ตรวจ endpoint เดิมก่อนสร้างแอป ใช้ค่า LIFF_ID ที่ได้ใน Vercel และ deploy ใหม่ ตรวจสถานะ Published ของช่องก่อนให้ลูกค้าใช้

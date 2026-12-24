@@ -20,3 +20,21 @@ assert.equal(await check('bot','bad'),401)
 assert.equal(await check('other','test'),400)
 assert.equal(await check('bot','test'),200)
 assert.deepEqual(sent.map(s=>s.messages[0].text),rules.map(r=>r.text))
+
+import {register} from './register.mjs'
+await assert.rejects(register(''),/Missing/)
+let apps=[]
+let creates=0
+async function mockLogin(url,options){
+  assert.equal(url,'https://api.line.me/liff/v1/apps')
+  if(options.method==='GET')return Response.json({apps})
+  const payload=JSON.parse(options.body)
+  assert.deepEqual(payload.scope,['openid'])
+  creates++
+  apps.push({...payload,liffId:'123-ABC'})
+  return Response.json({liffId:'123-ABC'})
+}
+assert.equal(await register('test',mockLogin),'123-ABC')
+assert.equal(await register('test',mockLogin),'123-ABC')
+assert.equal(creates,1)
+await assert.rejects(register('test',async()=>new Response(null,{status:401})),/401/)
