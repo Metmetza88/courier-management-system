@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="th">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>เรียกรับพัสดุ • chaylueklab EXPRESS</title>
+  <link rel="stylesheet" href="vendor/leaflet.css" /><link
+    rel="stylesheet"
+    href="ui.css"
+  />
+  <header>
+    <b>chaylueklab <em>EXPRESS</em></b
+    ><small id="mode"></small>
+  </header>
+  <main>
+    <div class="row"><span id="name"></span><a id="contact">ติดต่อร้าน</a></div>
+    <nav>
+      <button id="book">เรียกรับพัสดุ</button
+      ><button id="history">ประวัติ / ติดตาม</button>
+    </nav>
+    <div id="error" role="alert"></div>
+    <div id="past" hidden></div>
+    <form id="order" hidden>
+      <section>
+        <h2>01　รับพัสดุที่ไหน</h2>
+        <div class="grid" id="from"></div>
+        <button type="button" id="locate">◎ ใช้ตำแหน่งปัจจุบัน</button>
+        <div id="map"></div>
+        <small id="position"></small>
+        <p id="rule"></p>
+        <div class="grid" id="slots"></div>
+      </section>
+      <section>
+        <h2>02　ส่งถึงใคร</h2>
+        <div class="grid" id="to"></div>
+      </section>
+      <section>
+        <h2>03　รายละเอียดต่อชิ้น</h2>
+        <p>ทุกชิ้นใช้ขนาด น้ำหนัก และยอดเก็บปลายทางเดียวกัน</p>
+        <div class="grid" id="parcel"></div>
+        <p id="warning"></p>
+        <label
+          ><input type="checkbox" id="codToggle" /> เก็บเงินปลายทาง (COD)</label
+        >
+        <div id="codBox" hidden></div>
+      </section>
+      <section>
+        <h2>04　ขนส่งและชำระเงิน</h2>
+        <label
+          ><input type="checkbox" id="save" />
+          จำที่อยู่ทั้งสองไว้ในบัญชีนี้</label
+        >
+        <label
+          ><input type="checkbox" required id="consent" /> ยินยอมให้ร้านใช้ชื่อ
+          เบอร์โทร ที่อยู่ หมุด และหลักฐานชำระเพื่อรับส่งพัสดุ ติดต่อ และตรวจยอด
+          รวมถึงส่งข้อมูลที่จำเป็นให้ขนส่ง โดยมีสิทธิให้ข้อมูลผู้รับ</label
+        >
+        <p>
+          ร่างจะเก็บบนอุปกรณ์นี้ไม่เกิน 24 ชม. เมื่อเปิดอีกครั้ง
+          สามารถล้างได้ทันที
+        </p>
+        <button type="button" id="clear">ล้างร่าง</button>
+        <button type="button" id="forget">ลบที่อยู่ที่จำไว้</button>
+        <button class="primary" type="button" id="rates">
+          ดูราคาและเลือกขนส่ง
+        </button>
+        <div id="choices"></div>
+        <div id="summary"></div>
+        <div id="pay" hidden>
+          <nav>
+            <button type="button" id="qr">ชำระด้วย QR</button
+            ><button type="button" id="cash">ชำระเงินสด</button>
+          </nav>
+          <p id="hint"></p>
+          <button id="submit" class="primary" disabled>
+            ยืนยันเรียกรับพัสดุ
+          </button>
+        </div>
+      </section>
+    </form>
+  </main>
+  <script src="vendor/leaflet.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script type="module" src="customer.js"></script>
+</html>

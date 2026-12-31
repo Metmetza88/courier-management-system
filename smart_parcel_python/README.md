@@ -88,3 +88,7 @@ The browser test in `tests/branch_browser.py` additionally uses a temporary web 
 mocked SHIPPOP transport, a real worker socket and an empty database named `sandboxtest`.
 See the isolated runner setup in `.github/workflows/parcel-ledger.yml`. Never use the shop
 database for that workflow or serve the fixture to customers.
+
+## เรียกรับพัสดุผ่าน LINE OA
+
+[วิธีรัน Python 3.11, SQLite, LIFF และหลังบ้าน](pickup/README.md)

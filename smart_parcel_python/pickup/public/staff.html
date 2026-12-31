@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="th">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>EXPRESS • คิวพนักงาน</title>
+  <link rel="stylesheet" href="ui.css" />
+  <header><b>EXPRESS / คิวพนักงาน</b><small id="mode"></small></header>
+  <main>
+    <form id="login">
+      <label
+        >รหัสพนักงาน<input
+          id="password"
+          type="password"
+          autocomplete="current-password"
+          required /></label
+      ><button>เข้าใช้งาน</button>
+    </form>
+    <div id="error" role="alert"></div>
+    <div id="desk" hidden>
+      <div class="row">
+        <input type="date" id="day" /><select id="status">
+          <option value="">ทุกสถานะ</option></select
+        ><button id="reload">โหลดคิว</button><button id="logout">ออก</button>
+      </div>
+      <details>
+        <summary>ตั้งค่าร้านและค่าบริการ</summary>
+        <div id="config"></div>
+      </details>
+      <details>
+        <summary>รายงานตามวันนัด</summary>
+        <button id="daily">รายวัน</button><button id="monthly">รายเดือน</button>
+        <div id="reports"></div>
+      </details>
+      <p id="count"></p>
+      <div id="list"></div>
+    </div>
+  </main>
+  <div id="paper"></div>
+  <script src="vendor/barcode.js"></script>
+  <script type="module" src="staff.js"></script>
+</html>
